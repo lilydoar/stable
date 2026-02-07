@@ -19,6 +19,7 @@ pub struct Interpreter {
     pub frame_requested: bool,
     pub tui_mode: bool,
     pub debug_log: Option<String>,
+    pub frame_callback: Option<Box<dyn FnMut(&mut Interpreter) -> Result<(), String>>>,
 }
 
 impl Interpreter {
@@ -30,6 +31,7 @@ impl Interpreter {
             frame_requested: false,
             tui_mode: false,
             debug_log: None,
+            frame_callback: None,
         };
         crate::stdlib::register_all(&mut interp);
         interp
@@ -79,30 +81,6 @@ impl Interpreter {
             }
         }
         Ok(())
-    }
-
-    pub fn step(&mut self, program: &[Stmt], pc: &mut usize) -> Result<bool, String> {
-        if *pc >= program.len() {
-            return Ok(false);
-        }
-        let stmt = &program[*pc];
-        let cf = self.exec_stmt(stmt)?;
-        *pc += 1;
-        match cf {
-            ControlFlow::Return(_) => *pc = program.len(),
-            ControlFlow::Break => return Err(format!("Line {}: 'break' outside of loop", stmt.line)),
-            ControlFlow::Continue => return Err(format!("Line {}: 'continue' outside of loop", stmt.line)),
-            ControlFlow::None => {}
-        }
-        if self.frame_requested {
-            self.frame_requested = false;
-            return Ok(true);
-        }
-        Ok(false)
-    }
-
-    pub fn is_done(&self, program: &[Stmt], pc: usize) -> bool {
-        pc >= program.len()
     }
 
     pub fn define_native(&mut self, name: &str, func: crate::arena::NativeFnPtr) {

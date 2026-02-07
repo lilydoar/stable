@@ -163,6 +163,12 @@ fn native_frame(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, S
     if !args.is_empty() {
         return Err("frame() takes no arguments".to_string());
     }
+    // Invoke TUI frame callback if present (take/put to avoid borrow conflict)
+    if let Some(mut cb) = interp.frame_callback.take() {
+        let result = cb(interp);
+        interp.frame_callback = Some(cb);
+        result?;
+    }
     interp.frame_requested = true;
     Ok(interp.arena.insert(Value::Nil))
 }

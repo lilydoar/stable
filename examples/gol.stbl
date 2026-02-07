@@ -109,7 +109,7 @@ fn render(g, gen) {
 
 # Run simulation
 gen = 0
-for gen < 50 {
+for true {
     clear()
     render(grid, gen)
     frame()
