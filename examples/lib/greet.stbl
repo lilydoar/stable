@@ -1,0 +1,9 @@
+# A simple importable module with a greeting function
+
+fn greet(name) {
+    print("Hello, " + name + "!")
+}
+
+fn farewell(name) {
+    print("Goodbye, " + name + "!")
+}

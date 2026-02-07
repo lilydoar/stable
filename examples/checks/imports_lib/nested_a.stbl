@@ -1,0 +1,12 @@
+# Module that itself imports another module (nested import)
+
+import "nested_b.stbl"
+
+fn from_a() {
+    return "a"
+}
+
+# from_b is also available here because we imported nested_b
+fn a_calls_b() {
+    return from_a() + "_" + from_b()
+}

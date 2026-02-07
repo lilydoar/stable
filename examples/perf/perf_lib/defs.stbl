@@ -1,0 +1,38 @@
+# Large module with many definitions for import perf testing
+
+fn p_add(a, b) { return a + b }
+fn p_sub(a, b) { return a - b }
+fn p_mul(a, b) { return a * b }
+fn p_div(a, b) { return a / b }
+fn p_mod(a, b) { return a % b }
+fn p_neg(a) { return 0 - a }
+fn p_abs(a) { if a < 0 { return 0 - a } return a }
+fn p_max(a, b) { if a > b { return a } return b }
+fn p_min(a, b) { if a < b { return a } return b }
+fn p_clamp(x, lo, hi) { return p_max(lo, p_min(x, hi)) }
+fn p_square(x) { return x * x }
+fn p_cube(x) { return x * x * x }
+fn p_double(x) { return x * 2 }
+fn p_triple(x) { return x * 3 }
+fn p_half(x) { return x / 2 }
+fn p_is_even(x) { return x % 2 == 0 }
+fn p_is_odd(x) { return x % 2 != 0 }
+fn p_is_pos(x) { return x > 0 }
+fn p_is_neg(x) { return x < 0 }
+fn p_is_zero(x) { return x == 0 }
+fn p_sign(x) { if x > 0 { return 1 } if x < 0 { return 0 - 1 } return 0 }
+fn p_fact(n) { if n <= 1 { return 1 } return n * p_fact(n - 1) }
+fn p_fib(n) { if n <= 1 { return n } return p_fib(n - 1) + p_fib(n - 2) }
+fn p_sum_to(n) { r = 0 for i in n { r = r + i + 1 } return r }
+fn p_identity(x) { return x }
+
+C1 = 1
+C2 = 2
+C3 = 3
+C4 = 4
+C5 = 5
+C6 = 6
+C7 = 7
+C8 = 8
+C9 = 9
+C10 = 10

@@ -1,0 +1,5 @@
+# Leaf module — imported by nested_a.stbl
+
+fn from_b() {
+    return "b"
+}

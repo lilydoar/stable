@@ -1,0 +1,5 @@
+# Deeply nested file for subdirectory import testing
+
+fn deep_value() {
+    return "from the deep"
+}

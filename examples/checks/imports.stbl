@@ -1,0 +1,38 @@
+# Import system tests
+
+# --- Test 1: Basic import of values and functions ---
+import "imports_lib/basic.stbl"
+
+assert(MAGIC == 42, "imported constant should be 42")
+assert(double(5) == 10, "imported function should work")
+assert(greet("test") == "hello test", "imported string function")
+print("ok - basic import")
+
+# --- Test 2: Import caching (file executes only once) ---
+import "imports_lib/counter.stbl"
+first = get_count()
+import "imports_lib/counter.stbl"
+second = get_count()
+assert(first == 1, "counter should have run once")
+assert(first == second, "second import should not re-execute file")
+print("ok - import caching")
+
+# --- Test 3: Nested imports (A imports B, we import A, get both) ---
+import "imports_lib/nested_a.stbl"
+assert(from_a() == "a", "function from nested_a")
+assert(from_b() == "b", "function from nested_b via nested_a")
+assert(a_calls_b() == "a_b", "cross-module function call")
+print("ok - nested imports")
+
+# --- Test 4: Imported closures use their own captured scope ---
+import "imports_lib/scoped.stbl"
+x = 999
+assert(get_x() == 10, "imported closure should use its own scope, not caller's")
+print("ok - import scope isolation")
+
+# --- Test 5: Import from subdirectory ---
+import "imports_lib/subdir/deep.stbl"
+assert(deep_value() == "from the deep", "import from nested subdirectory")
+print("ok - subdirectory import")
+
+print("all import tests passed")

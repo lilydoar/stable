@@ -1,0 +1,24 @@
+# Perf: import a module with many definitions, then use them
+
+import "perf_lib/defs.stbl"
+
+n = 0
+for i in 1000 {
+    n = n + p_add(i, i)
+    n = n + p_square(i)
+    n = n + p_double(i)
+}
+
+# Re-import the same file many times to test cache hit speed
+import "perf_lib/defs.stbl"
+import "perf_lib/defs.stbl"
+import "perf_lib/defs.stbl"
+import "perf_lib/defs.stbl"
+import "perf_lib/defs.stbl"
+import "perf_lib/defs.stbl"
+import "perf_lib/defs.stbl"
+import "perf_lib/defs.stbl"
+import "perf_lib/defs.stbl"
+import "perf_lib/defs.stbl"
+
+print("done, n = " + str(n))

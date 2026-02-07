@@ -1,0 +1,19 @@
+# Import demo — basic usage of the import feature
+
+import "lib/greet.stbl"
+import "lib/math_utils.stbl"
+
+greet("World")
+greet("Stable")
+farewell("Boilerplate")
+
+x = add(10, 20)
+print("10 + 20 = " + str(x))
+
+y = square(5)
+print("5^2 = " + str(y))
+
+z = factorial(6)
+print("6! = " + str(z))
+
+print("PI = " + str(PI))

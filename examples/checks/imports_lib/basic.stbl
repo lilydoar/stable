@@ -1,0 +1,11 @@
+# Basic definitions for import testing
+
+MAGIC = 42
+
+fn double(x) {
+    return x * 2
+}
+
+fn greet(name) {
+    return "hello " + name
+}
