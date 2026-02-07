@@ -1,0 +1,15 @@
+# Closure-based counter object
+fn new_counter(start) {
+    self = {count: start}
+    self.inc = fn() { self.count = self.count + 1 }
+    self.dec = fn() { self.count = self.count - 1 }
+    self.get = fn() { return self.count }
+    return self
+}
+
+c = new_counter(0)
+c.inc()
+c.inc()
+c.inc()
+c.dec()
+print(c.get())   # 2

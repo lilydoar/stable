@@ -1,0 +1,51 @@
+# The "interesting demo" — arena introspection + stale handle detection
+# This showcases what makes stable unique.
+
+print("=== Arena Introspection Demo ===")
+print("")
+
+# Create some values
+x = 42
+name = "Alice"
+scores = [95, 87, 92]
+person = {name: name, scores: scores}
+
+# Inspect the arena
+print("--- Arena state after setup ---")
+for slot in arena_slots() {
+    print("  " + slot + " → " + type(arena_get(slot)) + " (rc=" + refcount(arena_get(slot)) + ")")
+}
+print("Total live objects: " + arena_info().size)
+print("")
+
+# Show that scores is shared (referenced by both `scores` and `person.scores`)
+print("Refcount of scores list: " + refcount(scores))  # 2
+
+# Save a handle before deleting
+stale = handle(scores)
+print("Saved handle: " + stale)
+
+# Delete the scores variable
+delete(scores)
+print("")
+print("--- After delete(scores) ---")
+print("Refcount from person.scores still alive: " + refcount(person.scores))
+
+# Now remove the last reference
+person.scores = nil
+print("")
+print("--- After person.scores = nil ---")
+
+# Try to use the stale handle
+print("Attempting to use stale handle...")
+# This will produce a runtime error: "stale handle"
+# deref(stale)
+print("(Would get: RuntimeError: stale handle at slot " + stale + ")")
+print("")
+
+# Final arena state
+print("--- Final arena state ---")
+for slot in arena_slots() {
+    print("  " + slot + " → " + type(arena_get(slot)))
+}
+print("Total live objects: " + arena_info().size)
