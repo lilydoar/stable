@@ -183,7 +183,11 @@ impl Interpreter {
                 let idx_h = self.eval_expr(idx_expr)?;
                 let val_h = self.eval_expr(val_expr)?;
 
-                let obj_val = self.clone_value(obj_h)?;
+                // Take value out of arena (avoids cloning entire container)
+                let obj_val = match self.arena.get_mut(obj_h) {
+                    Some(v) => std::mem::replace(v, Value::Nil),
+                    None => return Err(format!("stale handle {} (value was freed from arena)", obj_h)),
+                };
                 match obj_val {
                     Value::List(mut items) => {
                         let idx_val = self.clone_value(idx_h)?;
@@ -206,27 +210,26 @@ impl Interpreter {
                     Value::Map(mut entries) => {
                         let idx_val = self.clone_value(idx_h)?;
                         let key = value_hash_key(&idx_val).ok_or("map key must be a hashable type (expected int, float, bool, str, or nil)")?;
-                        let mut found = false;
-                        for (k, v) in entries.iter_mut() {
-                            let kval = self.clone_value(*k)?;
-                            if value_hash_key(&kval) == Some(key.clone()) {
-                                self.arena.dec_ref(*v);
-                                self.arena.inc_ref(val_h);
-                                *v = val_h;
-                                found = true;
-                                break;
-                            }
-                        }
-                        if !found {
+                        if let Some(entry) = entries.get_mut(&key) {
+                            self.arena.dec_ref(entry.1);
+                            self.arena.inc_ref(val_h);
+                            entry.1 = val_h;
+                        } else {
                             self.arena.inc_ref(idx_h);
                             self.arena.inc_ref(val_h);
-                            entries.push((idx_h, val_h));
+                            entries.insert(key, (idx_h, val_h));
                         }
                         if let Some(v) = self.arena.get_mut(obj_h) {
                             *v = Value::Map(entries);
                         }
                     }
-                    _ => return Err("cannot assign by index into this type (expected list or map)".to_string()),
+                    other => {
+                        // Put back the original value before erroring
+                        if let Some(v) = self.arena.get_mut(obj_h) {
+                            *v = other;
+                        }
+                        return Err("cannot assign by index into this type (expected list or map)".to_string());
+                    }
                 }
 
                 self.arena.dec_ref(obj_h);
@@ -295,7 +298,7 @@ impl Interpreter {
 
                 let items: Vec<Handle> = match iter_val {
                     Value::List(items) => items,
-                    Value::Map(entries) => entries.iter().map(|(k, _)| *k).collect(),
+                    Value::Map(entries) => entries.values().map(|(k, _)| *k).collect(),
                     _ => return Err("cannot iterate over this type (expected list or map)".to_string()),
                 };
 
@@ -327,7 +330,7 @@ impl Interpreter {
                 let iter_val = self.clone_value(iter_h)?;
 
                 let pairs: Vec<(Handle, Handle)> = match iter_val {
-                    Value::Map(entries) => entries,
+                    Value::Map(entries) => entries.into_values().collect(),
                     _ => return Err("'for k, v in ...' requires a map".to_string()),
                 };
 
@@ -443,41 +446,46 @@ impl Interpreter {
             Expr::Index(obj, idx) => {
                 let obj_h = self.eval_expr(obj)?;
                 let idx_h = self.eval_expr(idx)?;
-                let obj_val = self.clone_value(obj_h)?;
                 let idx_val = self.clone_value(idx_h)?;
 
-                let result = match (&obj_val, &idx_val) {
+                // Take value out of arena (avoids cloning entire container)
+                let obj_val = match self.arena.get_mut(obj_h) {
+                    Some(v) => std::mem::replace(v, Value::Nil),
+                    None => return Err(format!("stale handle {} (value was freed from arena)", obj_h)),
+                };
+                let result = match (obj_val, &idx_val) {
                     (Value::List(items), Value::Int(i)) => {
                         let idx = if *i < 0 { (items.len() as i64 + i) as usize } else { *i as usize };
                         if idx >= items.len() {
-                            return Err(format!("Index {} out of bounds (len {})", i, items.len()));
+                            let err = format!("Index {} out of bounds (len {})", i, items.len());
+                            if let Some(v) = self.arena.get_mut(obj_h) { *v = Value::List(items); }
+                            return Err(err);
                         }
                         let h = items[idx];
                         self.arena.inc_ref(h);
+                        if let Some(v) = self.arena.get_mut(obj_h) { *v = Value::List(items); }
                         h
                     }
                     (Value::Map(entries), _) => {
                         let key = value_hash_key(&idx_val).ok_or("map key must be a hashable type (expected int, float, bool, str, or nil)")?;
-                        let mut found = None;
-                        for (k, v) in entries {
-                            if let Some(kval) = self.arena.get(*k) {
-                                if value_hash_key(kval) == Some(key.clone()) {
-                                    found = Some(*v);
-                                    break;
-                                }
-                            }
-                        }
-                        match found {
-                            Some(h) => { self.arena.inc_ref(h); h }
+                        let r = match entries.get(&key) {
+                            Some((_, v)) => { self.arena.inc_ref(*v); *v }
                             None => self.arena.insert(Value::Nil),
-                        }
+                        };
+                        if let Some(v) = self.arena.get_mut(obj_h) { *v = Value::Map(entries); }
+                        r
                     }
                     (Value::Str(s), Value::Int(i)) => {
                         let idx = if *i < 0 { (s.len() as i64 + i) as usize } else { *i as usize };
-                        let ch = s.chars().nth(idx).ok_or(format!("index {} out of range for string of length {}", i, s.len()))?;
-                        self.arena.insert(Value::Str(ch.to_string()))
+                        let r = s.chars().nth(idx).ok_or(format!("index {} out of range for string of length {}", i, s.len()))?;
+                        if let Some(v) = self.arena.get_mut(obj_h) { *v = Value::Str(s); }
+                        self.arena.insert(Value::Str(r.to_string()))
                     }
-                    _ => return Err(format!("cannot index into {} with {}", obj_val.type_name(), idx_val.type_name())),
+                    (other, _) => {
+                        let err = format!("cannot index into {} with {}", other.type_name(), idx_val.type_name());
+                        if let Some(v) = self.arena.get_mut(obj_h) { *v = other; }
+                        return Err(err);
+                    }
                 };
 
                 self.arena.dec_ref(obj_h);
@@ -496,13 +504,15 @@ impl Interpreter {
                 Ok(self.arena.insert(Value::List(handles)))
             }
             Expr::MapLit(entries) => {
-                let mut handle_entries = Vec::new();
+                let mut map = HashMap::new();
                 for (k, v) in entries {
                     let kh = self.eval_expr(k)?;
                     let vh = self.eval_expr(v)?;
-                    handle_entries.push((kh, vh));
+                    let kval = self.clone_value(kh)?;
+                    let key = value_hash_key(&kval).ok_or("map key must be a hashable type")?;
+                    map.insert(key, (kh, vh));
                 }
-                Ok(self.arena.insert(Value::Map(handle_entries)))
+                Ok(self.arena.insert(Value::Map(map)))
             }
             Expr::FnExpr(params, body) => {
                 let captured = self.clone_scopes_with_refs(&self.scopes.clone());

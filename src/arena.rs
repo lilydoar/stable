@@ -21,7 +21,7 @@ pub enum Value {
     Str(String),
     Nil,
     List(Vec<Handle>),
-    Map(Vec<(Handle, Handle)>), // ordered list of key-value handle pairs
+    Map(HashMap<HashKey, (Handle, Handle)>), // hash key -> (key handle, value handle)
     Fn(Function),
     NativeFn(NativeFn),
 }
@@ -68,7 +68,7 @@ impl Value {
             }
             Value::Map(entries) => {
                 let parts: Vec<String> = entries
-                    .iter()
+                    .values()
                     .map(|(k, v)| {
                         let ks = arena.get(*k).map(|v| v.display(arena)).unwrap_or("<stale>".to_string());
                         let vs = arena.get(*v).map(|v| v.display(arena)).unwrap_or("<stale>".to_string());

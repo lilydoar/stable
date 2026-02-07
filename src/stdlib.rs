@@ -1,4 +1,6 @@
-use crate::arena::{Handle, Value};
+use std::collections::HashMap;
+
+use crate::arena::{Handle, HashKey, Value};
 use crate::interpreter::Interpreter;
 
 pub fn register_all(interp: &mut Interpreter) {
@@ -86,8 +88,11 @@ fn native_arena_info(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Hand
     let free_k = interp.arena.insert(Value::Str("free".to_string()));
     let free_v = interp.arena.insert(Value::Int(free as i64));
 
-    let map = Value::Map(vec![(size_k, size_v), (total_k, total_v), (free_k, free_v)]);
-    Ok(interp.arena.insert(map))
+    let mut map = HashMap::new();
+    map.insert(HashKey::Str("size".to_string()), (size_k, size_v));
+    map.insert(HashKey::Str("total".to_string()), (total_k, total_v));
+    map.insert(HashKey::Str("free".to_string()), (free_k, free_v));
+    Ok(interp.arena.insert(Value::Map(map)))
 }
 
 fn native_arena_slots(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, String> {
@@ -149,7 +154,7 @@ fn native_keys(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, St
     let val = interp.arena.get(args[0]).ok_or("stale handle (value was freed from arena)")?.clone();
     match val {
         Value::Map(entries) => {
-            let key_handles: Vec<Handle> = entries.iter().map(|(k, _)| {
+            let key_handles: Vec<Handle> = entries.values().map(|(k, _)| {
                 interp.arena.inc_ref(*k);
                 *k
             }).collect();
