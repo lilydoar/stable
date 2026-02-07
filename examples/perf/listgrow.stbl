@@ -1,0 +1,16 @@
+# List push + index — arena churn from growing list
+xs = []
+i = 0
+for i < 50000 {
+    push(xs, i)
+    i = i + 1
+}
+
+# Sum by index
+total = 0
+i = 0
+for i < len(xs) {
+    total = total + xs[i]
+    i = i + 1
+}
+print("listgrow:", total)

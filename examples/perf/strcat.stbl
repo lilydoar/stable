@@ -1,0 +1,8 @@
+# String concatenation — allocator pressure from growing strings
+s = ""
+i = 0
+for i < 50000 {
+    s = s + "x"
+    i = i + 1
+}
+print("strcat:", len(s))
