@@ -15,6 +15,9 @@ pub fn register_all(interp: &mut Interpreter) {
     interp.define_native("frame", native_frame);
     interp.define_native("str", native_str);
     interp.define_native("clear", native_clear);
+    interp.define_native("dump", native_dump);
+    interp.define_native("assert", native_assert);
+    interp.define_native("trace", native_trace);
 }
 
 fn native_print(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, String> {
@@ -179,4 +182,89 @@ fn native_str(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, Str
     let val = interp.arena.get(args[0]).ok_or("Stale handle")?;
     let s = val.display(&interp.arena);
     Ok(interp.arena.insert(Value::Str(s)))
+}
+
+// dump() — print full arena state to stdout (or TUI output) for debugging
+fn native_dump(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, String> {
+    if !args.is_empty() {
+        return Err("dump() takes no arguments".to_string());
+    }
+
+    let live = interp.arena.live_slot_count();
+    let total = interp.arena.total_slots();
+    let free = interp.arena.free_slot_count();
+
+    let mut lines = vec![
+        format!("=== Arena Dump ==="),
+        format!("Live: {}  Total: {}  Free: {}", live, total, free),
+        format!("{:<8} {:<6} {:<4} {}", "Slot", "Type", "RC", "Value"),
+        format!("{}", "-".repeat(40)),
+    ];
+
+    let handles = interp.arena.live_handles();
+    for h in &handles {
+        let val = interp.arena.get(*h);
+        let type_name = val.map(|v| v.type_name()).unwrap_or("???");
+        let rc = interp.arena.refcount(*h).unwrap_or(0);
+        let preview = val
+            .map(|v| {
+                let s = v.display(&interp.arena);
+                if s.len() > 30 { format!("{}...", &s[..27]) } else { s }
+            })
+            .unwrap_or_else(|| "???".to_string());
+        lines.push(format!("{:<8} {:<6} {:<4} {}", h.index, type_name, rc, preview));
+    }
+
+    for line in &lines {
+        if !interp.tui_mode {
+            println!("{}", line);
+        }
+        interp.output.push(line.clone());
+        interp.log(line);
+    }
+
+    Ok(interp.arena.insert(Value::Nil))
+}
+
+// assert(cond, msg?) — runtime assertion, errors if condition is falsy
+fn native_assert(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, String> {
+    if args.is_empty() || args.len() > 2 {
+        return Err("assert() takes 1-2 arguments".to_string());
+    }
+
+    let val = interp.arena.get(args[0]).ok_or("Stale handle")?;
+    let truthy = match val {
+        Value::Nil => false,
+        Value::Bool(b) => *b,
+        Value::Int(n) => *n != 0,
+        _ => true,
+    };
+
+    if !truthy {
+        let msg = if args.len() == 2 {
+            interp.arena.get(args[1])
+                .map(|v| v.display(&interp.arena))
+                .unwrap_or_else(|| "assertion failed".to_string())
+        } else {
+            "assertion failed".to_string()
+        };
+        return Err(format!("Assertion failed: {}", msg));
+    }
+
+    Ok(interp.arena.insert(Value::Nil))
+}
+
+// trace(args...) — write to debug log file only, doesn't affect output
+fn native_trace(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, String> {
+    let parts: Vec<String> = args
+        .iter()
+        .map(|h| {
+            interp.arena.get(*h)
+                .map(|v| v.display(&interp.arena))
+                .unwrap_or_else(|| "<stale>".to_string())
+        })
+        .collect();
+    let line = format!("[trace] {}", parts.join(" "));
+    interp.log(&line);
+    Ok(interp.arena.insert(Value::Nil))
 }

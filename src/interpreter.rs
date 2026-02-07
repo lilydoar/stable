@@ -1,4 +1,6 @@
 use std::collections::HashMap;
+use std::fs::OpenOptions;
+use std::io::Write;
 
 use crate::arena::{Arena, Function, Handle, NativeFn, Value, value_hash_key};
 use crate::ast::{BinOp, Expr, Stmt, UnaryOp};
@@ -16,6 +18,7 @@ pub struct Interpreter {
     pub output: Vec<String>,       // captured output for TUI mode
     pub frame_requested: bool,     // set by frame() stdlib call
     pub tui_mode: bool,            // suppress stdout when true
+    pub debug_log: Option<String>, // path to debug log file
 }
 
 impl Interpreter {
@@ -26,9 +29,18 @@ impl Interpreter {
             output: Vec::new(),
             frame_requested: false,
             tui_mode: false,
+            debug_log: None,
         };
         crate::stdlib::register_all(&mut interp);
         interp
+    }
+
+    pub fn log(&self, msg: &str) {
+        if let Some(ref path) = self.debug_log {
+            if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(path) {
+                let _ = writeln!(f, "{}", msg);
+            }
+        }
     }
 
     pub fn run(&mut self, program: &[Stmt]) -> Result<(), String> {

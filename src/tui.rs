@@ -14,7 +14,7 @@ use ratatui::{
 use crate::ast::Stmt;
 use crate::interpreter::Interpreter;
 
-pub fn run_tui(program: Vec<Stmt>) -> Result<(), String> {
+pub fn run_tui(program: Vec<Stmt>, debug_log: Option<String>) -> Result<(), String> {
     // Setup terminal
     enable_raw_mode().map_err(|e| e.to_string())?;
     stdout()
@@ -22,7 +22,7 @@ pub fn run_tui(program: Vec<Stmt>) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let mut terminal = Terminal::new(CrosstermBackend::new(stdout())).map_err(|e| e.to_string())?;
 
-    let result = run_tui_loop(&mut terminal, program);
+    let result = run_tui_loop(&mut terminal, program, debug_log);
 
     // Restore terminal
     disable_raw_mode().map_err(|e| e.to_string())?;
@@ -36,9 +36,11 @@ pub fn run_tui(program: Vec<Stmt>) -> Result<(), String> {
 fn run_tui_loop(
     terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
     program: Vec<Stmt>,
+    debug_log: Option<String>,
 ) -> Result<(), String> {
     let mut interp = Interpreter::new();
     interp.tui_mode = true;
+    interp.debug_log = debug_log;
 
     let mut pc: usize = 0;
     let mut finished = false;
