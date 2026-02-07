@@ -197,16 +197,19 @@ Lists and Maps are *not* hashable (they're mutable).
 **Selected approach:** Combine ideas 1 (arena visualizer) and 2 (ECS game).
 
 ### Architecture
-1. **stable** runs a mini-game (Game of Life, bouncing balls, or similar)
-2. Each frame, stable serializes the full arena state (JSON or simple text)
-   to stdout or a file
-3. **A Python/Pygame visualizer** reads the serialized frames and renders:
-   - Left panel: the game simulation (grid, particles, etc.)
+Single Rust binary — the interpreter *is* the visualizer. No cross-language
+serialization. The TUI reads arena state directly after each simulation frame.
+
+1. `cargo run examples/gol.stbl` launches the interpreter in TUI mode
+2. The interpreter runs one Game of Life (or bouncing balls) frame
+3. **ratatui** renders a split terminal layout:
+   - Left panel: the game simulation (colored grid cells)
    - Right panel: live arena state (slots, types, refcounts, handle graph)
+4. Repeat at ~10fps, user watches the simulation and its memory side-by-side
 
 ### Why This is Compelling
-- Shows stable *doing something real* (running a simulation)
+- Single ecosystem — everything is Rust, one binary, zero external dependencies
+- Terminal-native — runs anywhere, no window manager or Pygame install needed
 - The arena visualization makes the "everything is a slotmap" concept tangible
 - Side-by-side view: "here's the game, and here's what's actually in memory"
-- Demonstrates serialization as a natural consequence of arena-based storage
-- Two languages working together (stable produces data, Python renders it)
+- The interpreter has direct access to its own arena — no serialization needed

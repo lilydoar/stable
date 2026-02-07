@@ -180,7 +180,8 @@ struct Function {
 
 ## Demo Plan
 
-Arena visualizer + ECS mini-game. stable runs a simulation (Game of Life or
-bouncing balls), serializes arena state each frame to JSON/text. A Python/Pygame
-visualizer renders the game side-by-side with a live arena state view. See
+Arena visualizer + ECS mini-game in a single Rust binary. The interpreter
+runs a Game of Life (or bouncing balls) simulation, and a ratatui TUI renders
+the game side-by-side with a live arena state view — directly from the
+interpreter's arena, no serialization needed. See
 `concepts/04_what_makes_it_interesting.md` for details.
