@@ -76,7 +76,7 @@ fn main() {
     let source = match fs::read_to_string(file_path) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("Error reading {}: {}", file_path, e);
+            eprintln!("error: cannot read '{}': {}", file_path, e);
             process::exit(1);
         }
     };
@@ -84,7 +84,7 @@ fn main() {
     let tokens = match lexer::tokenize(&source) {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("Lexer error: {}", e);
+            eprintln!("{}: {}", file_path, e);
             process::exit(1);
         }
     };
@@ -92,21 +92,21 @@ fn main() {
     let program = match parser::parse(tokens) {
         Ok(p) => p,
         Err(e) => {
-            eprintln!("Parse error: {}", e);
+            eprintln!("{}: {}", file_path, e);
             process::exit(1);
         }
     };
 
     if tui_mode {
         if let Err(e) = tui::run_tui(program, debug_log) {
-            eprintln!("TUI error: {}", e);
+            eprintln!("error: {}", e);
             process::exit(1);
         }
     } else {
         let mut interp = interpreter::Interpreter::new();
         interp.debug_log = debug_log;
         if let Err(e) = interp.run(&program) {
-            eprintln!("Runtime error: {}", e);
+            eprintln!("{}: {}", file_path, e);
             process::exit(1);
         }
     }

@@ -1,4 +1,4 @@
-use crate::arena::{Handle, Value, value_hash_key};
+use crate::arena::{Handle, Value};
 use crate::interpreter::Interpreter;
 
 pub fn register_all(interp: &mut Interpreter) {
@@ -43,12 +43,12 @@ fn native_len(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, Str
     if args.len() != 1 {
         return Err("len() takes exactly 1 argument".to_string());
     }
-    let val = interp.arena.get(args[0]).ok_or("Stale handle")?;
+    let val = interp.arena.get(args[0]).ok_or("stale handle (value was freed from arena)")?;
     let len = match val {
         Value::List(items) => items.len() as i64,
         Value::Str(s) => s.len() as i64,
         Value::Map(entries) => entries.len() as i64,
-        _ => return Err(format!("Cannot get length of {}", val.type_name())),
+        _ => return Err(format!("len() cannot measure {} (expected list, str, or map)", val.type_name())),
     };
     Ok(interp.arena.insert(Value::Int(len)))
 }
@@ -57,7 +57,7 @@ fn native_type(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, St
     if args.len() != 1 {
         return Err("type() takes exactly 1 argument".to_string());
     }
-    let val = interp.arena.get(args[0]).ok_or("Stale handle")?;
+    let val = interp.arena.get(args[0]).ok_or("stale handle (value was freed from arena)")?;
     let name = val.type_name().to_string();
     Ok(interp.arena.insert(Value::Str(name)))
 }
@@ -109,7 +109,7 @@ fn native_refcount(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle
     let rc = interp
         .arena
         .refcount(args[0])
-        .ok_or("Stale handle")?;
+        .ok_or("stale handle (value was freed from arena)")?;
     Ok(interp.arena.insert(Value::Int(rc as i64)))
 }
 
@@ -120,7 +120,7 @@ fn native_push(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, St
     let list_h = args[0];
     let val_h = args[1];
 
-    let val = interp.arena.get(list_h).ok_or("Stale handle")?.clone();
+    let val = interp.arena.get(list_h).ok_or("stale handle (value was freed from arena)")?.clone();
     match val {
         Value::List(mut items) => {
             interp.arena.inc_ref(val_h);
@@ -146,7 +146,7 @@ fn native_keys(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, St
     if args.len() != 1 {
         return Err("keys() takes exactly 1 argument".to_string());
     }
-    let val = interp.arena.get(args[0]).ok_or("Stale handle")?.clone();
+    let val = interp.arena.get(args[0]).ok_or("stale handle (value was freed from arena)")?.clone();
     match val {
         Value::Map(entries) => {
             let key_handles: Vec<Handle> = entries.iter().map(|(k, _)| {
@@ -179,7 +179,7 @@ fn native_str(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, Str
     if args.len() != 1 {
         return Err("str() takes exactly 1 argument".to_string());
     }
-    let val = interp.arena.get(args[0]).ok_or("Stale handle")?;
+    let val = interp.arena.get(args[0]).ok_or("stale handle (value was freed from arena)")?;
     let s = val.display(&interp.arena);
     Ok(interp.arena.insert(Value::Str(s)))
 }
@@ -232,7 +232,7 @@ fn native_assert(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, 
         return Err("assert() takes 1-2 arguments".to_string());
     }
 
-    let val = interp.arena.get(args[0]).ok_or("Stale handle")?;
+    let val = interp.arena.get(args[0]).ok_or("stale handle (value was freed from arena)")?;
     let truthy = match val {
         Value::Nil => false,
         Value::Bool(b) => *b,
@@ -248,7 +248,7 @@ fn native_assert(interp: &mut Interpreter, args: Vec<Handle>) -> Result<Handle, 
         } else {
             "assertion failed".to_string()
         };
-        return Err(format!("Assertion failed: {}", msg));
+        return Err(format!("assertion failed: {}", msg));
     }
 
     Ok(interp.arena.insert(Value::Nil))

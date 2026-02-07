@@ -11,6 +11,52 @@ struct Parser {
     pos: usize,
 }
 
+fn tok_display(tok: &Token) -> String {
+    match tok {
+        Token::Int(n) => format!("{}", n),
+        Token::Float(f) => format!("{}", f),
+        Token::Str(s) => format!("\"{}\"", s),
+        Token::Ident(s) => format!("'{}'", s),
+        Token::Fn => "'fn'".into(),
+        Token::Return => "'return'".into(),
+        Token::If => "'if'".into(),
+        Token::Else => "'else'".into(),
+        Token::For => "'for'".into(),
+        Token::In => "'in'".into(),
+        Token::True => "'true'".into(),
+        Token::False => "'false'".into(),
+        Token::Nil => "'nil'".into(),
+        Token::And => "'and'".into(),
+        Token::Or => "'or'".into(),
+        Token::Not => "'not'".into(),
+        Token::Break => "'break'".into(),
+        Token::Continue => "'continue'".into(),
+        Token::Plus => "'+'".into(),
+        Token::Minus => "'-'".into(),
+        Token::Star => "'*'".into(),
+        Token::Slash => "'/'".into(),
+        Token::Percent => "'%'".into(),
+        Token::Eq => "'='".into(),
+        Token::EqEq => "'=='".into(),
+        Token::BangEq => "'!='".into(),
+        Token::Lt => "'<'".into(),
+        Token::Gt => "'>'".into(),
+        Token::LtEq => "'<='".into(),
+        Token::GtEq => "'>='".into(),
+        Token::LParen => "'('".into(),
+        Token::RParen => "')'".into(),
+        Token::LBrace => "'{'".into(),
+        Token::RBrace => "'}'".into(),
+        Token::LBracket => "'['".into(),
+        Token::RBracket => "']'".into(),
+        Token::Comma => "','".into(),
+        Token::Dot => "'.'".into(),
+        Token::Colon => "':'".into(),
+        Token::Newline => "end of line".into(),
+        Token::Eof => "end of file".into(),
+    }
+}
+
 impl Parser {
     fn peek_token(&self) -> &Token {
         self.tokens
@@ -35,7 +81,7 @@ impl Parser {
         if &tok == expected {
             Ok(())
         } else {
-            Err(format!("Line {}: Expected {:?}, got {:?}", line, expected, tok))
+            Err(format!("Line {}: expected {}, got {}", line, tok_display(expected), tok_display(&tok)))
         }
     }
 
@@ -57,9 +103,9 @@ impl Parser {
             Ok(())
         } else {
             Err(format!(
-                "Line {}: Expected end of statement, got {:?}",
+                "Line {}: expected end of statement, got {}",
                 self.peek_line(),
-                self.peek_token()
+                tok_display(self.peek_token())
             ))
         }
     }
@@ -156,7 +202,7 @@ impl Parser {
                     return Ok(self.stmt(StmtKind::ForInKV(name1, name2, iter_expr, body), line));
                 } else {
                     return Err(format!(
-                        "Line {}: Expected identifier after comma in for loop",
+                        "Line {}: expected variable name after ',' in for loop",
                         line
                     ));
                 }
@@ -183,7 +229,7 @@ impl Parser {
             return Ok(self.stmt(StmtKind::FnDef(name, params, body), line));
         }
 
-        Err(format!("Line {}: Expected function name after 'fn'", line))
+        Err(format!("Line {}: expected function name after 'fn'", line))
     }
 
     fn parse_param_list(&mut self) -> Result<Vec<String>, String> {
@@ -196,7 +242,7 @@ impl Parser {
             if let Token::Ident(name) = self.advance() {
                 params.push(name);
             } else {
-                return Err(format!("Line {}: Expected parameter name", line));
+                return Err(format!("Line {}: expected parameter name", line));
             }
             if !matches!(self.peek_token(), Token::Comma) {
                 break;
@@ -235,7 +281,7 @@ impl Parser {
                 Expr::Dot(obj, field) => {
                     Ok(self.stmt(StmtKind::DotAssign(*obj, field, value), line))
                 }
-                _ => Err(format!("Line {}: Invalid assignment target", line)),
+                _ => Err(format!("Line {}: invalid assignment target (can only assign to variables, list[index], or map.field)", line)),
             };
         }
 
@@ -370,7 +416,7 @@ impl Parser {
                     if let Token::Ident(field) = self.advance() {
                         expr = Expr::Dot(Box::new(expr), field);
                     } else {
-                        return Err(format!("Line {}: Expected field name after '.'", line));
+                        return Err(format!("Line {}: expected field name after '.'", line));
                     }
                 }
                 _ => break,
@@ -434,7 +480,7 @@ impl Parser {
             Token::LBracket => self.parse_list_lit(),
             Token::LBrace => self.parse_map_lit(),
             Token::Fn => self.parse_fn_expr(),
-            other => Err(format!("Line {}: Unexpected token: {:?}", line, other)),
+            other => Err(format!("Line {}: unexpected {}", line, tok_display(&other))),
         }
     }
 

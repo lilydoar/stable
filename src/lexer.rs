@@ -119,7 +119,7 @@ pub fn tokenize(source: &str) -> Result<Vec<Spanned>, String> {
                 i += 1;
             }
             if i >= chars.len() {
-                return Err(format!("Line {}: Unterminated string", start_line));
+                return Err(format!("Line {}: unterminated string (missing closing '\"')", start_line));
             }
             i += 1; // skip closing quote
             tokens.push(Spanned { token: Token::Str(s), line: start_line });
@@ -212,7 +212,7 @@ pub fn tokenize(source: &str) -> Result<Vec<Spanned>, String> {
             ',' => Token::Comma,
             '.' => Token::Dot,
             ':' => Token::Colon,
-            _ => return Err(format!("Line {}: Unexpected character: '{}'", line, c)),
+            _ => return Err(format!("Line {}: unexpected character '{}'", line, c)),
         };
         tokens.push(Spanned { token: tok, line });
         i += 1;

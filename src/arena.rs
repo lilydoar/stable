@@ -41,6 +41,7 @@ impl Value {
         }
     }
 
+    #[allow(dead_code)]
     pub fn is_hashable(&self) -> bool {
         matches!(
             self,
@@ -228,6 +229,7 @@ impl Arena {
         Some(slot.refcount)
     }
 
+    #[allow(dead_code)]
     pub fn is_valid(&self, handle: Handle) -> bool {
         self.slots
             .get(handle.index as usize)

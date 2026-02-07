@@ -149,7 +149,7 @@ impl Interpreter {
                 return Ok(handle);
             }
         }
-        Err(format!("Undefined variable: '{}'", name))
+        Err(format!("undefined variable '{}'", name))
     }
 
     fn set_var(&mut self, name: &str, handle: Handle) {
@@ -166,7 +166,7 @@ impl Interpreter {
     }
 
     fn get_value(&self, handle: Handle) -> Result<&Value, String> {
-        self.arena.get(handle).ok_or_else(|| format!("Stale handle: {}", handle))
+        self.arena.get(handle).ok_or_else(|| format!("stale handle {} (value was freed from arena)", handle))
     }
 
     fn clone_value(&self, handle: Handle) -> Result<Value, String> {
@@ -211,11 +211,11 @@ impl Interpreter {
                         let idx_val = self.clone_value(idx_h)?;
                         let idx = match idx_val {
                             Value::Int(i) => i,
-                            _ => return Err("List index must be an integer".to_string()),
+                            _ => return Err("list index must be an integer".to_string()),
                         };
                         let idx = if idx < 0 { (items.len() as i64 + idx) as usize } else { idx as usize };
                         if idx >= items.len() {
-                            return Err(format!("Index {} out of bounds (len {})", idx, items.len()));
+                            return Err(format!("index {} out of range for list of length {}", idx, items.len()));
                         }
                         let old = items[idx];
                         self.arena.dec_ref(old);
@@ -227,7 +227,7 @@ impl Interpreter {
                     }
                     Value::Map(mut entries) => {
                         let idx_val = self.clone_value(idx_h)?;
-                        let key = value_hash_key(&idx_val).ok_or("Map key must be a hashable type")?;
+                        let key = value_hash_key(&idx_val).ok_or("map key must be a hashable type (expected int, float, bool, str, or nil)")?;
                         let mut found = false;
                         for (k, v) in entries.iter_mut() {
                             let kval = self.clone_value(*k)?;
@@ -248,7 +248,7 @@ impl Interpreter {
                             *v = Value::Map(entries);
                         }
                     }
-                    _ => return Err("Cannot index-assign into this type".to_string()),
+                    _ => return Err("cannot assign by index into this type (expected list or map)".to_string()),
                 }
 
                 self.arena.dec_ref(obj_h);
@@ -318,7 +318,7 @@ impl Interpreter {
                 let items: Vec<Handle> = match iter_val {
                     Value::List(items) => items,
                     Value::Map(entries) => entries.iter().map(|(k, _)| *k).collect(),
-                    _ => return Err("Can only iterate over lists and maps".to_string()),
+                    _ => return Err("cannot iterate over this type (expected list or map)".to_string()),
                 };
 
                 for item_h in items {
@@ -350,7 +350,7 @@ impl Interpreter {
 
                 let pairs: Vec<(Handle, Handle)> = match iter_val {
                     Value::Map(entries) => entries,
-                    _ => return Err("Destructuring for loop requires a map".to_string()),
+                    _ => return Err("'for k, v in ...' requires a map".to_string()),
                 };
 
                 for (k_h, v_h) in pairs {
@@ -437,7 +437,7 @@ impl Interpreter {
                         let truthy = self.value_is_truthy(&val);
                         Ok(self.arena.insert(Value::Bool(!truthy)))
                     }
-                    _ => Err(format!("Cannot negate {}", val.type_name())),
+                    _ => Err(format!("cannot negate {}", val.type_name())),
                 }
             }
             Expr::Call(callee, args) => {
@@ -459,7 +459,7 @@ impl Interpreter {
                         }
                         Ok(result)
                     }
-                    _ => Err("Cannot call non-function value".to_string()),
+                    _ => Err("cannot call a non-function value".to_string()),
                 }
             }
             Expr::Index(obj, idx) => {
@@ -479,7 +479,7 @@ impl Interpreter {
                         h
                     }
                     (Value::Map(entries), _) => {
-                        let key = value_hash_key(&idx_val).ok_or("Map key must be a hashable type")?;
+                        let key = value_hash_key(&idx_val).ok_or("map key must be a hashable type (expected int, float, bool, str, or nil)")?;
                         let mut found = None;
                         for (k, v) in entries {
                             if let Some(kval) = self.arena.get(*k) {
@@ -496,10 +496,10 @@ impl Interpreter {
                     }
                     (Value::Str(s), Value::Int(i)) => {
                         let idx = if *i < 0 { (s.len() as i64 + i) as usize } else { *i as usize };
-                        let ch = s.chars().nth(idx).ok_or(format!("String index {} out of bounds", i))?;
+                        let ch = s.chars().nth(idx).ok_or(format!("index {} out of range for string of length {}", i, s.len()))?;
                         self.arena.insert(Value::Str(ch.to_string()))
                     }
-                    _ => return Err(format!("Cannot index {} with {}", obj_val.type_name(), idx_val.type_name())),
+                    _ => return Err(format!("cannot index into {} with {}", obj_val.type_name(), idx_val.type_name())),
                 };
 
                 self.arena.dec_ref(obj_h);
@@ -541,7 +541,11 @@ impl Interpreter {
 
     fn call_function(&mut self, func: &Function, arg_handles: Vec<Handle>) -> Result<Handle, String> {
         if arg_handles.len() != func.params.len() {
-            return Err(format!("Expected {} arguments, got {}", func.params.len(), arg_handles.len()));
+            let name = func.name.as_deref().unwrap_or("anonymous function");
+            return Err(format!("{}() takes {} argument{}, got {}",
+                name, func.params.len(),
+                if func.params.len() == 1 { "" } else { "s" },
+                arg_handles.len()));
         }
 
         let call_scopes = self.clone_scopes_with_refs(&func.captured_scope);
@@ -595,11 +599,11 @@ impl Interpreter {
             (BinOp::Sub, Value::Int(a), Value::Int(b)) => Ok(self.arena.insert(Value::Int(a - b))),
             (BinOp::Mul, Value::Int(a), Value::Int(b)) => Ok(self.arena.insert(Value::Int(a * b))),
             (BinOp::Div, Value::Int(a), Value::Int(b)) => {
-                if *b == 0 { return Err("Division by zero".to_string()); }
+                if *b == 0 { return Err("division by zero".to_string()); }
                 Ok(self.arena.insert(Value::Int(a / b)))
             }
             (BinOp::Mod, Value::Int(a), Value::Int(b)) => {
-                if *b == 0 { return Err("Modulo by zero".to_string()); }
+                if *b == 0 { return Err("modulo by zero".to_string()); }
                 Ok(self.arena.insert(Value::Int(a % b)))
             }
             (BinOp::Add, Value::Float(a), Value::Float(b)) => Ok(self.arena.insert(Value::Float(a + b))),
@@ -641,7 +645,16 @@ impl Interpreter {
             (BinOp::GtEq, Value::Float(a), Value::Float(b)) => Ok(self.arena.insert(Value::Bool(a >= b))),
             (BinOp::And, _, _) => Ok(self.arena.insert(Value::Bool(self.value_is_truthy(&lv) && self.value_is_truthy(&rv)))),
             (BinOp::Or, _, _) => Ok(self.arena.insert(Value::Bool(self.value_is_truthy(&lv) || self.value_is_truthy(&rv)))),
-            _ => Err(format!("Cannot apply {:?} to {} and {}", op, lv.type_name(), rv.type_name())),
+            _ => {
+                let op_str = match op {
+                    BinOp::Add => "+", BinOp::Sub => "-", BinOp::Mul => "*",
+                    BinOp::Div => "/", BinOp::Mod => "%", BinOp::Lt => "<",
+                    BinOp::Gt => ">", BinOp::LtEq => "<=", BinOp::GtEq => ">=",
+                    BinOp::Eq => "==", BinOp::NotEq => "!=",
+                    BinOp::And => "and", BinOp::Or => "or",
+                };
+                Err(format!("cannot use '{}' with {} and {}", op_str, lv.type_name(), rv.type_name()))
+            }
         }
     }
 
