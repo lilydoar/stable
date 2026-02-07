@@ -1,5 +1,4 @@
-# The "interesting demo" — arena introspection + stale handle detection
-# This showcases what makes stable unique.
+# Arena introspection demo — showcases what makes stable unique.
 
 print("=== Arena Introspection Demo ===")
 print("")
@@ -8,42 +7,39 @@ print("")
 x = 42
 name = "Alice"
 scores = [95, 87, 92]
-person = {name: name, scores: scores}
 
-# Inspect the arena
-print("--- Arena state after setup ---")
-for slot in arena_slots() {
-    print("  " + slot + " -> " + type(arena_get(slot)) + " (rc=" + refcount(arena_get(slot)) + ")")
+print("Refcount of scores: " + str(refcount(scores)))
+print("Type of scores: " + type(scores))
+print("Type of x: " + type(x))
+print("")
+
+# Arena stats
+info = arena_info()
+print("Arena info: " + str(info))
+print("")
+
+# Show all live slots
+print("--- Live arena slots ---")
+slots = arena_slots()
+for s in slots {
+    print("  " + s)
 }
-print("Total live objects: " + arena_info().size)
+print("Total live slots: " + str(len(slots)))
 print("")
 
-# Show that scores is shared (referenced by both `scores` and `person.scores`)
-print("Refcount of scores list: " + refcount(scores))  # 2
+# Save a handle string before deleting
+h = handle(scores)
+print("Handle for scores: " + h)
 
-# Save a handle before deleting
-stale = handle(scores)
-print("Saved handle: " + stale)
-
-# Delete the scores variable
+# Delete scores explicitly
 delete(scores)
-print("")
-print("--- After delete(scores) ---")
-print("Refcount from person.scores still alive: " + refcount(person.scores))
-
-# Now remove the last reference
-person.scores = nil
-print("")
-print("--- After person.scores = nil ---")
-
-# The stale handle now points to a freed slot
-# Attempting deref(stale) would produce: RuntimeError: stale handle
-print("Stale handle " + stale + " would error on dereference")
+print("Deleted scores from arena")
 print("")
 
 # Final arena state
-print("--- Final arena state ---")
-for slot in arena_slots() {
-    print("  " + slot + " -> " + type(arena_get(slot)))
+print("--- Final arena slots ---")
+slots = arena_slots()
+for s in slots {
+    print("  " + s)
 }
-print("Total live objects: " + arena_info().size)
+print("Total live slots: " + str(len(slots)))

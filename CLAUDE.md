@@ -4,13 +4,40 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Concept
 
-A toy scripting language where the core data model is built on **stable-index vectors (slotmaps)** instead of hash maps/dictionaries. The analogy: "everything in Python is a dictionary" → here, "everything is a slotmap." All values are accessed via opaque handles into generational arenas rather than string keys or direct pointers.
+**stable** — a dynamically-typed scripting language where all values live in a generational arena (slotmap) and all variables hold handles into that arena. File extension: `.stbl`.
 
-## Development Phases
+## Build & Run
 
-- **Phase 1**: Concept exploration — write small snippets testing out language ideas, iterate on design
-- **Phase 2**: Build a toy MVP interpreter that can run small examples and one interesting demo
+```bash
+cargo build                              # dev build
+cargo build --release                    # optimized build
+cargo run -- examples/hello.stbl         # run a program
+cargo run -- --tui examples/gol.stbl     # run with TUI arena visualizer
+```
 
-## Architecture (to be updated as code is written)
+## Architecture
 
-This is a greenfield project. Architecture will be documented here as it emerges.
+Tree-walk interpreter: `Source → Lexer → Parser → Interpreter`
+
+- `src/arena.rs` — Handle (index+generation), Slot, Arena (insert/get/remove/refcount), Value enum, Function/NativeFn types
+- `src/lexer.rs` — tokenizer (14 keywords, string/int/float/ident literals, operators)
+- `src/ast.rs` — AST node types (Expr, Stmt, BinOp, UnaryOp)
+- `src/parser.rs` — recursive descent parser with precedence climbing
+- `src/interpreter.rs` — tree-walk evaluator with scope chain, refcounted arena, closure capture
+- `src/stdlib.rs` — stdlib functions pre-loaded at startup (print, len, type, handle, arena_info, etc.)
+- `src/tui.rs` — ratatui split-panel TUI (output left, arena state right)
+- `src/main.rs` — CLI entry point
+
+## Key Design Decisions
+
+- All values arena-stored (no inline primitives for MVP)
+- Map keys: any hashable type (primitives + handles). Maps are `Vec<(Handle, Handle)>` internally
+- Refcounting for memory management. Stale handle access = runtime error
+- `for` is the only loop keyword (`for cond { }` and `for x in iter { }`)
+- Explicit `return` only, no implicit last-expression return
+- Closures capture full scope chain clone
+- Stdlib functions are arena-stored NativeFn values in global scope
+
+## Language Reference
+
+See `concepts/05_design_summary.md` for full syntax, types, keywords (14), and stdlib functions.
