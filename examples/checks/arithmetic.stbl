@@ -1,0 +1,17 @@
+# Basic arithmetic
+assert(1 + 2 == 3, "int add")
+assert(10 - 3 == 7, "int sub")
+assert(4 * 5 == 20, "int mul")
+assert(10 / 3 == 3, "int div")
+assert(10 % 3 == 1, "int mod")
+assert(-5 + 5 == 0, "neg")
+
+# Float arithmetic
+assert(1.5 + 2.5 == 4.0, "float add")
+assert(3.0 - 1.0 == 2.0, "float sub")
+
+# Mixed int/float
+assert(1 + 2.0 == 3.0, "int+float")
+assert(2.0 * 3 == 6.0, "float*int")
+
+print("arithmetic: ok")

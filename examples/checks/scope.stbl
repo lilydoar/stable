@@ -1,0 +1,26 @@
+# Scope: inner blocks see outer vars
+x = 10
+if true {
+    assert(x == 10, "inner sees outer")
+    x = 20
+}
+assert(x == 20, "outer sees inner mutation")
+
+# Functions get their own scope
+y = 100
+fn modify() {
+    y = 999
+}
+modify()
+assert(y == 100, "fn scope isolation")
+
+# Closures capture at definition time
+val = 1
+fn make() {
+    return fn() { return val }
+}
+getter = make()
+val = 2
+assert(getter() == 1, "closure captures snapshot")
+
+print("scope: ok")

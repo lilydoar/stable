@@ -1,0 +1,14 @@
+# Variable assignment and lookup
+x = 10
+assert(x == 10, "assign")
+
+x = 20
+assert(x == 20, "reassign")
+
+y = x + 5
+assert(y == 25, "expr assign")
+
+name = "stable"
+assert(name == "stable", "str assign")
+
+print("variables: ok")

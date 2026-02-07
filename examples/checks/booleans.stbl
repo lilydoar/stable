@@ -1,0 +1,23 @@
+# Boolean ops
+assert(true, "true is truthy")
+assert(not false, "not false")
+assert(true and true, "and tt")
+assert(not (true and false), "and tf")
+assert(true or false, "or tf")
+assert(not (false or false), "or ff")
+
+# Comparisons
+assert(1 < 2, "lt")
+assert(2 > 1, "gt")
+assert(1 <= 1, "lteq")
+assert(2 >= 2, "gteq")
+assert(1 != 2, "neq")
+
+# Truthiness
+assert(1, "int truthy")
+assert(not 0, "zero falsy")
+assert("x", "str truthy")
+assert(not "", "empty str falsy")
+assert(not nil, "nil falsy")
+
+print("booleans: ok")

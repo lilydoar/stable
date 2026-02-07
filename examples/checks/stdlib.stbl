@@ -1,0 +1,28 @@
+# Stdlib functions
+assert(type(42) == "int", "type int")
+assert(type(1.5) == "float", "type float")
+assert(type("hi") == "str", "type str")
+assert(type(true) == "bool", "type bool")
+assert(type(nil) == "nil", "type nil")
+assert(type([]) == "list", "type list")
+assert(type({}) == "map", "type map")
+assert(type(print) == "fn", "type fn")
+
+assert(str(42) == "42", "str int")
+assert(str(true) == "true", "str bool")
+assert(str(nil) == "nil", "str nil")
+
+assert(len([1, 2, 3]) == 3, "len list")
+assert(len("hello") == 5, "len str")
+assert(len({a: 1, b: 2}) == 2, "len map")
+
+# Handle introspection
+x = 42
+h = handle(x)
+assert(type(h) == "int", "handle type check")
+
+# Arena info
+info = arena_info()
+assert(info.live > 0, "arena has live slots")
+
+print("stdlib: ok")

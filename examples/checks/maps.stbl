@@ -1,0 +1,33 @@
+# Map creation and access
+m = {name: "stable", version: 1}
+assert(m.name == "stable", "dot access")
+assert(m["version"] == 1, "bracket access")
+
+# Map mutation
+m.name = "stable-lang"
+assert(m.name == "stable-lang", "dot assign")
+m["version"] = 2
+assert(m.version == 2, "bracket assign")
+
+# Keys
+ks = keys(m)
+assert(len(ks) == 2, "keys len")
+
+# For-in iterates keys
+count = 0
+for k in m {
+    count = count + 1
+}
+assert(count == 2, "for-in map keys")
+
+# For k,v iterates pairs
+found = false
+for k, v in m {
+    if k == "version" {
+        assert(v == 2, "for kv value")
+        found = true
+    }
+}
+assert(found, "for kv found")
+
+print("maps: ok")

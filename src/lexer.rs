@@ -52,10 +52,17 @@ pub enum Token {
     Eof,
 }
 
-pub fn tokenize(source: &str) -> Result<Vec<Token>, String> {
+#[derive(Clone, Debug)]
+pub struct Spanned {
+    pub token: Token,
+    pub line: usize,
+}
+
+pub fn tokenize(source: &str) -> Result<Vec<Spanned>, String> {
     let mut tokens = Vec::new();
     let chars: Vec<char> = source.chars().collect();
     let mut i = 0;
+    let mut line: usize = 1;
 
     while i < chars.len() {
         let c = chars[i];
@@ -77,18 +84,23 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>, String> {
         // Newlines
         if c == '\n' {
             // Collapse multiple newlines, skip if last token was already a newline
-            if !matches!(tokens.last(), Some(Token::Newline) | None) {
-                tokens.push(Token::Newline);
+            if !matches!(tokens.last(), Some(Spanned { token: Token::Newline, .. }) | None) {
+                tokens.push(Spanned { token: Token::Newline, line });
             }
+            line += 1;
             i += 1;
             continue;
         }
 
         // Strings
         if c == '"' {
+            let start_line = line;
             i += 1;
             let mut s = String::new();
             while i < chars.len() && chars[i] != '"' {
+                if chars[i] == '\n' {
+                    line += 1;
+                }
                 if chars[i] == '\\' && i + 1 < chars.len() {
                     i += 1;
                     match chars[i] {
@@ -107,10 +119,10 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>, String> {
                 i += 1;
             }
             if i >= chars.len() {
-                return Err("Unterminated string".to_string());
+                return Err(format!("Line {}: Unterminated string", start_line));
             }
             i += 1; // skip closing quote
-            tokens.push(Token::Str(s));
+            tokens.push(Spanned { token: Token::Str(s), line: start_line });
             continue;
         }
 
@@ -126,12 +138,12 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>, String> {
                     i += 1;
                 }
                 let s: String = chars[start..i].iter().collect();
-                let f: f64 = s.parse().map_err(|e| format!("Invalid float: {}", e))?;
-                tokens.push(Token::Float(f));
+                let f: f64 = s.parse().map_err(|e| format!("Line {}: Invalid float: {}", line, e))?;
+                tokens.push(Spanned { token: Token::Float(f), line });
             } else {
                 let s: String = chars[start..i].iter().collect();
-                let n: i64 = s.parse().map_err(|e| format!("Invalid int: {}", e))?;
-                tokens.push(Token::Int(n));
+                let n: i64 = s.parse().map_err(|e| format!("Line {}: Invalid int: {}", line, e))?;
+                tokens.push(Spanned { token: Token::Int(n), line });
             }
             continue;
         }
@@ -160,7 +172,7 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>, String> {
                 "continue" => Token::Continue,
                 _ => Token::Ident(word),
             };
-            tokens.push(tok);
+            tokens.push(Spanned { token: tok, line });
             continue;
         }
 
@@ -175,7 +187,7 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>, String> {
                 _ => None,
             };
             if let Some(t) = tok {
-                tokens.push(t);
+                tokens.push(Spanned { token: t, line });
                 i += 2;
                 continue;
             }
@@ -200,16 +212,16 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>, String> {
             ',' => Token::Comma,
             '.' => Token::Dot,
             ':' => Token::Colon,
-            _ => return Err(format!("Unexpected character: '{}'", c)),
+            _ => return Err(format!("Line {}: Unexpected character: '{}'", line, c)),
         };
-        tokens.push(tok);
+        tokens.push(Spanned { token: tok, line });
         i += 1;
     }
 
     // Ensure we end cleanly
-    if !matches!(tokens.last(), Some(Token::Newline) | None) {
-        tokens.push(Token::Newline);
+    if !matches!(tokens.last(), Some(Spanned { token: Token::Newline, .. }) | None) {
+        tokens.push(Spanned { token: Token::Newline, line });
     }
-    tokens.push(Token::Eof);
+    tokens.push(Spanned { token: Token::Eof, line });
     Ok(tokens)
 }

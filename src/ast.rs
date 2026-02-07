@@ -40,7 +40,13 @@ pub enum UnaryOp {
 }
 
 #[derive(Clone, Debug)]
-pub enum Stmt {
+pub struct Stmt {
+    pub kind: StmtKind,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug)]
+pub enum StmtKind {
     Expr(Expr),
     Assign(String, Expr),
     IndexAssign(Expr, Expr, Expr),   // obj, index, value

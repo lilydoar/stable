@@ -1,0 +1,27 @@
+# If/else
+x = 10
+if x > 5 {
+    result = "big"
+} else {
+    result = "small"
+}
+assert(result == "big", "if true branch")
+
+if x < 5 {
+    result = "small"
+} else {
+    result = "big"
+}
+assert(result == "big", "if false branch")
+
+# Elif
+if x == 1 {
+    result = "one"
+} else if x == 10 {
+    result = "ten"
+} else {
+    result = "other"
+}
+assert(result == "ten", "elif")
+
+print("if_else: ok")

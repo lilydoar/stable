@@ -8,17 +8,31 @@ mod tui;
 
 use std::env;
 use std::fs;
+use std::io::{self, Write};
 use std::process;
+
+fn print_usage() {
+    eprintln!("stable - a toy scripting language where everything is a slotmap");
+    eprintln!();
+    eprintln!("Usage:");
+    eprintln!("  stable <file.stbl>                Run a program");
+    eprintln!("  stable --repl                     Interactive REPL");
+    eprintln!("  stable --tui <file.stbl>          Run with arena visualizer TUI");
+    eprintln!();
+    eprintln!("Options:");
+    eprintln!("  --debug <logfile>    Write debug output to a file");
+}
 
 fn main() {
     let args: Vec<String> = env::args().collect();
 
     if args.len() < 2 {
-        eprintln!("Usage: stable [--tui] [--debug <logfile>] <file.stbl>");
+        print_usage();
         process::exit(1);
     }
 
     let mut tui_mode = false;
+    let mut repl_mode = false;
     let mut debug_log: Option<String> = None;
     let mut file_path: Option<&str> = None;
 
@@ -26,6 +40,7 @@ fn main() {
     while i < args.len() {
         match args[i].as_str() {
             "--tui" => tui_mode = true,
+            "--repl" => repl_mode = true,
             "--debug" => {
                 i += 1;
                 if i >= args.len() {
@@ -45,10 +60,15 @@ fn main() {
         i += 1;
     }
 
+    if repl_mode {
+        run_repl(debug_log);
+        return;
+    }
+
     let file_path = match file_path {
         Some(p) => p,
         None => {
-            eprintln!("Usage: stable [--tui] [--debug <logfile>] <file.stbl>");
+            print_usage();
             process::exit(1);
         }
     };
@@ -88,6 +108,59 @@ fn main() {
         if let Err(e) = interp.run(&program) {
             eprintln!("Runtime error: {}", e);
             process::exit(1);
+        }
+    }
+}
+
+fn run_repl(debug_log: Option<String>) {
+    println!("stable repl (type 'quit' to exit)");
+    let mut interp = interpreter::Interpreter::new();
+    interp.debug_log = debug_log;
+
+    loop {
+        print!(">> ");
+        let _ = io::stdout().flush();
+
+        let mut line = String::new();
+        match io::stdin().read_line(&mut line) {
+            Ok(0) => break,        // EOF
+            Err(_) => break,
+            Ok(_) => {}
+        }
+
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if line == "quit" {
+            break;
+        }
+
+        let tokens = match lexer::tokenize(line) {
+            Ok(t) => t,
+            Err(e) => {
+                eprintln!("Error: {}", e);
+                continue;
+            }
+        };
+
+        let stmts = match parser::parse(tokens) {
+            Ok(p) => p,
+            Err(e) => {
+                eprintln!("Error: {}", e);
+                continue;
+            }
+        };
+
+        for stmt in &stmts {
+            match interp.run_repl_stmt(stmt) {
+                Ok(Some(display)) => println!("{}", display),
+                Ok(None) => {}
+                Err(e) => {
+                    eprintln!("Error: {}", e);
+                    break;
+                }
+            }
         }
     }
 }

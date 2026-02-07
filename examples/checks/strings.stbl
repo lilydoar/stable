@@ -1,0 +1,12 @@
+# String operations
+assert("hello" + " " + "world" == "hello world", "concat")
+assert("abc" == "abc", "equality")
+assert("abc" != "def", "inequality")
+assert(len("hello") == 5, "len")
+assert(len("") == 0, "empty len")
+
+# String coercion with +
+assert("n=" + 42 == "n=42", "int coerce")
+assert(100 + " bottles" == "100 bottles", "int coerce left")
+
+print("strings: ok")

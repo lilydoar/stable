@@ -1,0 +1,32 @@
+# List creation and access
+xs = [1, 2, 3]
+assert(len(xs) == 3, "list len")
+assert(xs[0] == 1, "index 0")
+assert(xs[2] == 3, "index 2")
+
+# List mutation
+xs[1] = 99
+assert(xs[1] == 99, "index assign")
+
+# Push
+push(xs, 4)
+assert(len(xs) == 4, "push")
+assert(xs[3] == 4, "push val")
+
+# List concatenation
+ys = [10, 20] + [30]
+assert(len(ys) == 3, "list concat")
+assert(ys[2] == 30, "concat val")
+
+# For-in over list
+sum = 0
+for v in [5, 10, 15] {
+    sum = sum + v
+}
+assert(sum == 30, "for-in list sum")
+
+# Nested list
+grid = [[1, 2], [3, 4]]
+assert(grid[1][0] == 3, "nested index")
+
+print("lists: ok")
