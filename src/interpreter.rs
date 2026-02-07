@@ -125,6 +125,24 @@ impl Interpreter {
         }
     }
 
+    fn clone_scopes_with_refs(&mut self, scopes: &[HashMap<String, Handle>]) -> Vec<HashMap<String, Handle>> {
+        let cloned = scopes.to_vec();
+        for scope in &cloned {
+            for (_, handle) in scope {
+                self.arena.inc_ref(*handle);
+            }
+        }
+        cloned
+    }
+
+    fn drop_scope_refs(&mut self, scopes: &[HashMap<String, Handle>]) {
+        for scope in scopes {
+            for (_, handle) in scope {
+                self.arena.dec_ref(*handle);
+            }
+        }
+    }
+
     fn lookup_var(&self, name: &str) -> Result<Handle, String> {
         for scope in self.scopes.iter().rev() {
             if let Some(&handle) = scope.get(name) {
@@ -362,7 +380,7 @@ impl Interpreter {
             StmtKind::FnDef(name, params, body_stmts) => {
                 let h = self.arena.insert(Value::Nil);
                 self.set_var(name, h);
-                let captured = self.scopes.clone();
+                let captured = self.clone_scopes_with_refs(&self.scopes.clone());
                 let func = Value::Fn(Function {
                     name: Some(name.clone()),
                     params: params.clone(),
@@ -509,7 +527,7 @@ impl Interpreter {
                 Ok(self.arena.insert(Value::Map(handle_entries)))
             }
             Expr::FnExpr(params, body) => {
-                let captured = self.scopes.clone();
+                let captured = self.clone_scopes_with_refs(&self.scopes.clone());
                 let func = Value::Fn(Function {
                     name: None,
                     params: params.clone(),
@@ -526,7 +544,8 @@ impl Interpreter {
             return Err(format!("Expected {} arguments, got {}", func.params.len(), arg_handles.len()));
         }
 
-        let saved_scopes = std::mem::replace(&mut self.scopes, func.captured_scope.clone());
+        let call_scopes = self.clone_scopes_with_refs(&func.captured_scope);
+        let saved_scopes = std::mem::replace(&mut self.scopes, call_scopes);
         self.push_scope();
 
         for (param, handle) in func.params.iter().zip(arg_handles.iter()) {
@@ -545,13 +564,15 @@ impl Interpreter {
                 }
                 ControlFlow::Break => {
                     self.pop_scope();
-                    self.scopes = saved_scopes;
+                    let call_scopes = std::mem::replace(&mut self.scopes, saved_scopes);
+                    self.drop_scope_refs(&call_scopes);
                     for h in &arg_handles { self.arena.dec_ref(*h); }
                     return Err("'break' outside of loop".to_string());
                 }
                 ControlFlow::Continue => {
                     self.pop_scope();
-                    self.scopes = saved_scopes;
+                    let call_scopes = std::mem::replace(&mut self.scopes, saved_scopes);
+                    self.drop_scope_refs(&call_scopes);
                     for h in &arg_handles { self.arena.dec_ref(*h); }
                     return Err("'continue' outside of loop".to_string());
                 }
@@ -559,7 +580,8 @@ impl Interpreter {
         }
 
         self.pop_scope();
-        self.scopes = saved_scopes;
+        let call_scopes = std::mem::replace(&mut self.scopes, saved_scopes);
+        self.drop_scope_refs(&call_scopes);
         for h in &arg_handles { self.arena.dec_ref(*h); }
         Ok(result)
     }

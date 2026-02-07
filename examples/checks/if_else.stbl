@@ -1,5 +1,7 @@
 # If/else
 x = 10
+result = ""
+
 if x > 5 {
     result = "big"
 } else {

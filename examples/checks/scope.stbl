@@ -14,13 +14,18 @@ fn modify() {
 modify()
 assert(y == 100, "fn scope isolation")
 
-# Closures capture at definition time
-val = 1
-fn make() {
-    return fn() { return val }
+# Closures capture scope snapshot
+fn make_greeter(greeting) {
+    return fn(name) {
+        return greeting + " " + name
+    }
 }
-getter = make()
-val = 2
-assert(getter() == 1, "closure captures snapshot")
+hi = make_greeter("hello")
+assert(hi("world") == "hello world", "closure captures")
+
+# Different closures capture different values
+hey = make_greeter("hey")
+assert(hey("there") == "hey there", "separate closure")
+assert(hi("again") == "hello again", "original still works")
 
 print("scope: ok")

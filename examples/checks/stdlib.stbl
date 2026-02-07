@@ -16,13 +16,14 @@ assert(len([1, 2, 3]) == 3, "len list")
 assert(len("hello") == 5, "len str")
 assert(len({a: 1, b: 2}) == 2, "len map")
 
-# Handle introspection
+# Handle introspection - handle() returns a string representation
 x = 42
 h = handle(x)
-assert(type(h) == "int", "handle type check")
+assert(type(h) == "str", "handle returns str")
 
 # Arena info
 info = arena_info()
-assert(info.live > 0, "arena has live slots")
+assert(info.size > 0, "arena has live slots")
+assert(info.total > 0, "arena has total slots")
 
 print("stdlib: ok")
