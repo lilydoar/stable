@@ -24,7 +24,7 @@ struct TuiState {
     type_filter: Option<usize>, // index into TYPE_FILTERS, None = show all
 }
 
-pub fn run_tui(program: Vec<Stmt>, debug_log: Option<String>) -> Result<(), String> {
+pub fn run_tui(program: Vec<Stmt>, debug_log: Option<String>, source_file: Option<&str>) -> Result<(), String> {
     enable_raw_mode().map_err(|e| e.to_string())?;
     stdout()
         .execute(EnterAlternateScreen)
@@ -39,6 +39,9 @@ pub fn run_tui(program: Vec<Stmt>, debug_log: Option<String>) -> Result<(), Stri
     let mut interp = Interpreter::new();
     interp.tui_mode = true;
     interp.debug_log = debug_log;
+    if let Some(path) = source_file {
+        interp.set_source_file(path);
+    }
 
     // Set up frame callback: when script calls frame(), this renders + handles input
     let cb_state = state.clone();

@@ -72,6 +72,10 @@ map = {key: "value", other: 42}
 map[42] = "int key"         # any hashable type as key
 map.key                     # dot access is sugar for map["key"]
 
+# Modules
+import "lib/utils.stbl"           # bare import
+import "lib/utils.stbl" as utils  # aliased import
+
 # Introspection
 handle(x)        # get handle for x's current value
 arena_info()     # arena statistics
@@ -96,10 +100,28 @@ interpreter startup.
 | `delete(val)`  | Explicitly free from arena             |
 | `keys(map)`    | List of keys in a map                  |
 
-## Keywords (14)
+## Modules
+
+```
+# Bare import — all top-level bindings merged into current scope
+import "lib/math.stbl"
+print(square(5))         # 25
+
+# Aliased import — bindings wrapped in a map
+import "lib/math.stbl" as math
+print(math.square(5))    # 25
+```
+
+- Paths are slash-separated, relative to the importing file's directory
+- `.stbl` extension is explicit (no magic suffix resolution)
+- Files execute once and are cached — second import reuses cached bindings
+- Circular imports are a runtime error
+- Imported files run with access to stdlib but not the importer's local variables
+
+## Keywords (16)
 
 `fn` `return` `if` `else` `for` `in` `true` `false` `nil`
-`and` `or` `not` `break` `continue`
+`and` `or` `not` `break` `continue` `import` `as`
 
 No `while` (use `for cond { }`). No `let` (bare assignment).
 

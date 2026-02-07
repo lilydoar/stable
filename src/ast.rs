@@ -59,4 +59,5 @@ pub enum StmtKind {
     Return(Option<Expr>),
     Break,
     Continue,
+    Import(String, Option<String>),              // path, optional alias
 }

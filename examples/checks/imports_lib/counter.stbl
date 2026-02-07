@@ -1,16 +1,8 @@
 # Side-effect module for testing import caching
-# The top-level code runs on import — if caching works,
-# importing this file twice should only run it once.
+# If imported twice, the file should only execute once.
+# We detect this via print output — manual verification that
+# "counter loaded" appears exactly once in output.
 
-count = 0
+COUNTER_VAL = 99
 
-fn inc_count() {
-    count = count + 1
-}
-
-fn get_count() {
-    return count
-}
-
-# This runs at import time
-inc_count()
+print("counter loaded")

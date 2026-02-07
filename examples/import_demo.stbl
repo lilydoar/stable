@@ -1,5 +1,6 @@
 # Import demo — basic usage of the import feature
 
+# Bare import: all bindings merged into current scope
 import "lib/greet.stbl"
 import "lib/math_utils.stbl"
 
@@ -17,3 +18,10 @@ z = factorial(6)
 print("6! = " + str(z))
 
 print("PI = " + str(PI))
+
+# Aliased import: bindings wrapped in a map, accessed via dot
+import "lib/math_utils.stbl" as math
+
+print("via alias: math.square(9) = " + str(math.square(9)))
+print("via alias: math.abs(-42) = " + str(math.abs(-42)))
+print("via alias: math.PI = " + str(math.PI))

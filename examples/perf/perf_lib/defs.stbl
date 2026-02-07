@@ -23,7 +23,15 @@ fn p_is_zero(x) { return x == 0 }
 fn p_sign(x) { if x > 0 { return 1 } if x < 0 { return 0 - 1 } return 0 }
 fn p_fact(n) { if n <= 1 { return 1 } return n * p_fact(n - 1) }
 fn p_fib(n) { if n <= 1 { return n } return p_fib(n - 1) + p_fib(n - 2) }
-fn p_sum_to(n) { r = 0 for i in n { r = r + i + 1 } return r }
+fn p_sum_to(n) {
+    r = 0
+    i = 0
+    for i < n {
+        r = r + i
+        i = i + 1
+    }
+    return r
+}
 fn p_identity(x) { return x }
 
 C1 = 1

@@ -20,7 +20,7 @@ cargo run -- --tui examples/gol.stbl     # run with TUI arena visualizer
 Tree-walk interpreter: `Source → Lexer → Parser → Interpreter`
 
 - `src/arena.rs` — Handle (index+generation), Slot, Arena (insert/get/remove/refcount), Value enum, Function/NativeFn types
-- `src/lexer.rs` — tokenizer (14 keywords, string/int/float/ident literals, operators)
+- `src/lexer.rs` — tokenizer (16 keywords, string/int/float/ident literals, operators)
 - `src/ast.rs` — AST node types (Expr, Stmt, BinOp, UnaryOp)
 - `src/parser.rs` — recursive descent parser with precedence climbing
 - `src/interpreter.rs` — tree-walk evaluator with scope chain, refcounted arena, closure capture
@@ -37,7 +37,8 @@ Tree-walk interpreter: `Source → Lexer → Parser → Interpreter`
 - Explicit `return` only, no implicit last-expression return
 - Closures capture full scope chain clone
 - Stdlib functions are arena-stored NativeFn values in global scope
+- `import "path.stbl"` / `import "path.stbl" as X` — module system with caching and circular detection
 
 ## Language Reference
 
-See `concepts/05_design_summary.md` for full syntax, types, keywords (14), and stdlib functions.
+See `concepts/05_design_summary.md` for full syntax, types, keywords (16), and stdlib functions.

@@ -98,13 +98,14 @@ fn main() {
     };
 
     if tui_mode {
-        if let Err(e) = tui::run_tui(program, debug_log) {
+        if let Err(e) = tui::run_tui(program, debug_log, Some(file_path)) {
             eprintln!("error: {}", e);
             process::exit(1);
         }
     } else {
         let mut interp = interpreter::Interpreter::new();
         interp.debug_log = debug_log;
+        interp.set_source_file(file_path);
         if let Err(e) = interp.run(&program) {
             eprintln!("{}: {}", file_path, e);
             process::exit(1);

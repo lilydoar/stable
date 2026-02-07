@@ -248,10 +248,25 @@ delete(handle)      # explicitly remove a value from the arena
 keys(map)           # list of keys in a map
 ```
 
-## Keywords (14)
+## Modules
+
+```stable
+# Bare import — all top-level bindings available directly
+import "lib/math.stbl"
+print(square(5))
+
+# Aliased import — bindings accessed through a map
+import "lib/math.stbl" as math
+print(math.square(5))
+```
+
+Paths are relative to the importing file's directory. Files are cached (execute
+once). See `concepts/06_modules.md` for full details.
+
+## Keywords (16)
 
 ```
-fn, return, if, else, for, in, true, false, nil, and, or, not, break, continue
+fn, return, if, else, for, in, true, false, nil, and, or, not, break, continue, import, as
 ```
 
 Deliberately small. `for` is the only loop keyword (no `while`).

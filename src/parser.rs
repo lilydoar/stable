@@ -31,6 +31,8 @@ fn tok_display(tok: &Token) -> String {
         Token::Not => "'not'".into(),
         Token::Break => "'break'".into(),
         Token::Continue => "'continue'".into(),
+        Token::Import => "'import'".into(),
+        Token::As => "'as'".into(),
         Token::Plus => "'+'".into(),
         Token::Minus => "'-'".into(),
         Token::Star => "'*'".into(),
@@ -154,6 +156,7 @@ impl Parser {
                 self.expect_stmt_end()?;
                 Ok(self.stmt(StmtKind::Continue, line))
             }
+            Token::Import => self.parse_import(),
             _ => self.parse_expr_or_assign(),
         }
     }
@@ -262,6 +265,28 @@ impl Parser {
         let expr = self.parse_expr()?;
         self.expect_stmt_end()?;
         Ok(self.stmt(StmtKind::Return(Some(expr)), line))
+    }
+
+    fn parse_import(&mut self) -> Result<Stmt, String> {
+        let line = self.peek_line();
+        self.expect(&Token::Import)?;
+        if let Token::Str(path) = self.peek_token().clone() {
+            self.advance();
+            let alias = if matches!(self.peek_token(), Token::As) {
+                self.advance();
+                let aline = self.peek_line();
+                if let Token::Ident(name) = self.advance() {
+                    Some(name)
+                } else {
+                    return Err(format!("Line {}: expected identifier after 'as'", aline));
+                }
+            } else {
+                None
+            };
+            self.expect_stmt_end()?;
+            return Ok(self.stmt(StmtKind::Import(path, alias), line));
+        }
+        Err(format!("Line {}: expected string path after 'import'", line))
     }
 
     fn parse_expr_or_assign(&mut self) -> Result<Stmt, String> {

@@ -21,6 +21,8 @@ pub enum Token {
     Not,
     Break,
     Continue,
+    Import,
+    As,
 
     // Operators
     Plus,
@@ -170,6 +172,8 @@ pub fn tokenize(source: &str) -> Result<Vec<Spanned>, String> {
                 "not" => Token::Not,
                 "break" => Token::Break,
                 "continue" => Token::Continue,
+                "import" => Token::Import,
+                "as" => Token::As,
                 _ => Token::Ident(word),
             };
             tokens.push(Spanned { token: tok, line });

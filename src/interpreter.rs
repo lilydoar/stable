@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::io::Write;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use crate::arena::{Arena, Function, Handle, NativeFn, Value, value_hash_key};
@@ -21,6 +22,9 @@ pub struct Interpreter {
     pub tui_mode: bool,
     pub debug_log: Option<String>,
     pub frame_callback: Option<Box<dyn FnMut(&mut Interpreter) -> Result<(), String>>>,
+    source_dir: Option<PathBuf>,
+    import_cache: HashMap<PathBuf, Vec<(String, Handle)>>,
+    import_stack: Vec<PathBuf>,
 }
 
 impl Interpreter {
@@ -33,9 +37,21 @@ impl Interpreter {
             tui_mode: false,
             debug_log: None,
             frame_callback: None,
+            source_dir: None,
+            import_cache: HashMap::new(),
+            import_stack: Vec::new(),
         };
         crate::stdlib::register_all(&mut interp);
         interp
+    }
+
+    pub fn set_source_file(&mut self, path: &str) {
+        let p = PathBuf::from(path);
+        if let Ok(canonical) = p.canonicalize() {
+            self.source_dir = canonical.parent().map(|p| p.to_path_buf());
+        } else {
+            self.source_dir = p.parent().map(|p| p.to_path_buf());
+        }
     }
 
     pub fn log(&self, msg: &str) {
@@ -385,7 +401,115 @@ impl Interpreter {
             }
             StmtKind::Break => Ok(ControlFlow::Break),
             StmtKind::Continue => Ok(ControlFlow::Continue),
+            StmtKind::Import(path, alias) => {
+                let path = path.clone();
+                let alias = alias.clone();
+                self.exec_import(&path, alias.as_deref(), line)
+            }
         }
+    }
+
+    fn exec_import(&mut self, path: &str, alias: Option<&str>, _line: usize) -> Result<ControlFlow, String> {
+        // Resolve path relative to source_dir
+        let base = self.source_dir.clone().unwrap_or_else(|| PathBuf::from("."));
+        let resolved = base.join(path);
+        let resolved = resolved.canonicalize().map_err(|e| {
+            format!("cannot resolve import '{}': {}", path, e)
+        })?;
+
+        // Check for circular imports
+        if self.import_stack.contains(&resolved) {
+            return Err(format!("circular import detected: '{}'", path));
+        }
+
+        // Execute and cache if not already cached
+        if !self.import_cache.contains_key(&resolved) {
+            // Load and parse
+            let source = std::fs::read_to_string(&resolved).map_err(|e| {
+                format!("cannot read import '{}': {}", path, e)
+            })?;
+            let tokens = crate::lexer::tokenize(&source).map_err(|e| {
+                format!("in imported file '{}': {}", path, e)
+            })?;
+            let program = crate::parser::parse(tokens).map_err(|e| {
+                format!("in imported file '{}': {}", path, e)
+            })?;
+
+            // Execute in isolated scope (global + fresh module scope)
+            let saved_scopes = std::mem::take(&mut self.scopes);
+            let saved_source_dir = self.source_dir.take();
+
+            // Clone global scope with inc_refs for the module
+            let global = saved_scopes[0].clone();
+            for (_, h) in &global {
+                self.arena.inc_ref(*h);
+            }
+            self.scopes = vec![global, HashMap::new()];
+
+            // Set source_dir for nested imports
+            self.source_dir = resolved.parent().map(|p| p.to_path_buf());
+            self.import_stack.push(resolved.clone());
+
+            // Run the module
+            let run_result = self.run(&program);
+
+            // Collect module bindings (the module scope, not the global clone)
+            let module_scope = if self.scopes.len() > 1 {
+                self.scopes.pop().unwrap_or_default()
+            } else {
+                HashMap::new()
+            };
+
+            // Drop the cloned global scope refs
+            for scope in &self.scopes {
+                for (_, h) in scope {
+                    self.arena.dec_ref(*h);
+                }
+            }
+
+            // Restore state
+            self.scopes = saved_scopes;
+            self.source_dir = saved_source_dir;
+            self.import_stack.pop();
+
+            // On error, clean up module scope handles and propagate
+            if let Err(e) = run_result {
+                for (_, h) in &module_scope {
+                    self.arena.dec_ref(*h);
+                }
+                return Err(format!("in imported file '{}': {}", path, e));
+            }
+
+            // Cache the bindings (handles keep their refcount from module execution)
+            let bindings: Vec<(String, Handle)> = module_scope.into_iter().collect();
+            self.import_cache.insert(resolved.clone(), bindings);
+        }
+
+        // Inject bindings from cache
+        let bindings = self.import_cache.get(&resolved).unwrap().clone();
+        match alias {
+            None => {
+                // Bare import: merge all bindings into current scope
+                for (name, handle) in &bindings {
+                    self.set_var(name, *handle);
+                }
+            }
+            Some(alias_name) => {
+                // Aliased import: wrap bindings in a map
+                let mut map = HashMap::new();
+                for (binding_name, handle) in &bindings {
+                    let key_h = self.arena.insert(Value::Str(binding_name.clone()));
+                    let hash_key = value_hash_key(&Value::Str(binding_name.clone())).unwrap();
+                    self.arena.inc_ref(*handle);
+                    map.insert(hash_key, (key_h, *handle));
+                }
+                let map_h = self.arena.insert(Value::Map(map));
+                self.set_var(alias_name, map_h);
+                self.arena.dec_ref(map_h);
+            }
+        }
+
+        Ok(ControlFlow::None)
     }
 
     pub fn eval_expr(&mut self, expr: &Expr) -> Result<Handle, String> {

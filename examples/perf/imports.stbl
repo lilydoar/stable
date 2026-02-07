@@ -3,10 +3,12 @@
 import "perf_lib/defs.stbl"
 
 n = 0
-for i in 1000 {
+i = 0
+for i < 1000 {
     n = n + p_add(i, i)
     n = n + p_square(i)
     n = n + p_double(i)
+    i = i + 1
 }
 
 # Re-import the same file many times to test cache hit speed
