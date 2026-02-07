@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::fmt;
+use std::rc::Rc;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Handle {
@@ -110,7 +111,7 @@ use crate::ast::Stmt;
 pub struct Function {
     pub name: Option<String>,
     pub params: Vec<String>,
-    pub body: Vec<Stmt>,
+    pub body: Rc<Vec<Stmt>>,
     pub captured_scope: Vec<HashMap<String, Handle>>,
 }
 

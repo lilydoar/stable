@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::io::Write;
+use std::rc::Rc;
 
 use crate::arena::{Arena, Function, Handle, NativeFn, Value, value_hash_key};
 use crate::ast::{BinOp, Expr, Stmt, StmtKind, UnaryOp};
@@ -365,7 +366,7 @@ impl Interpreter {
                 let func = Value::Fn(Function {
                     name: Some(name.clone()),
                     params: params.clone(),
-                    body: body_stmts.clone(),
+                    body: Rc::new(body_stmts.clone()),
                     captured_scope: captured,
                 });
                 if let Some(v) = self.arena.get_mut(h) {
@@ -431,7 +432,7 @@ impl Interpreter {
                 self.arena.dec_ref(callee_h);
 
                 match callee_val {
-                    Value::Fn(func) => self.call_function(&func, arg_handles),
+                    Value::Fn(func) => self.call_function(func, arg_handles),
                     Value::NativeFn(native) => {
                         let f = native.func;
                         let result = f(self, arg_handles.clone())?;
@@ -519,7 +520,7 @@ impl Interpreter {
                 let func = Value::Fn(Function {
                     name: None,
                     params: params.clone(),
-                    body: body.clone(),
+                    body: Rc::new(body.clone()),
                     captured_scope: captured,
                 });
                 Ok(self.arena.insert(func))
@@ -527,25 +528,31 @@ impl Interpreter {
         }
     }
 
-    fn call_function(&mut self, func: &Function, arg_handles: Vec<Handle>) -> Result<Handle, String> {
-        if arg_handles.len() != func.params.len() {
-            let name = func.name.as_deref().unwrap_or("anonymous function");
+    fn call_function(&mut self, func: Function, arg_handles: Vec<Handle>) -> Result<Handle, String> {
+        let Function { name, params, body, captured_scope } = func;
+
+        if arg_handles.len() != params.len() {
+            let fname = name.as_deref().unwrap_or("anonymous function");
             return Err(format!("{}() takes {} argument{}, got {}",
-                name, func.params.len(),
-                if func.params.len() == 1 { "" } else { "s" },
+                fname, params.len(),
+                if params.len() == 1 { "" } else { "s" },
                 arg_handles.len()));
         }
 
-        let call_scopes = self.clone_scopes_with_refs(&func.captured_scope);
-        let saved_scopes = std::mem::replace(&mut self.scopes, call_scopes);
+        // Move captured_scope from the already-cloned Function (saves a full scope chain clone).
+        // Still inc_ref for correctness — drop_scope_refs will dec_ref at the end.
+        for scope in &captured_scope {
+            for (_, handle) in scope { self.arena.inc_ref(*handle); }
+        }
+        let saved_scopes = std::mem::replace(&mut self.scopes, captured_scope);
         self.push_scope();
 
-        for (param, handle) in func.params.iter().zip(arg_handles.iter()) {
+        for (param, handle) in params.iter().zip(arg_handles.iter()) {
             self.set_var(param, *handle);
         }
 
         let mut result = self.arena.insert(Value::Nil);
-        for stmt in &func.body {
+        for stmt in body.iter() {
             let cf = self.exec_stmt(stmt)?;
             match cf {
                 ControlFlow::None => {}
