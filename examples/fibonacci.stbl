@@ -7,7 +7,7 @@ fn fib(n) {
 }
 
 i = 0
-while i < 10 {
+for i < 10 {
     print(fib(i))
     i = i + 1
 }

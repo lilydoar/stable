@@ -43,13 +43,9 @@ if x > 0 {
     print("negative")
 }
 
-# While loop
+# Conditional loop (replaces while — `for` is the only loop keyword)
 i = 0
-while i < 10 {
->>> I think that we should simplify syntax for "slightly" more complex impl.
->>> Just use for to represent all loops.
->>> This example would look like:
->>> for i < 10 {
+for i < 10 {
     print(i)
     i = i + 1
 }
@@ -59,9 +55,34 @@ items = [1, 2, 3, 4, 5]
 for item in items {
     print(item)
 }
+
+# For-each over a map (iterates keys by default)
+m = {name: "Alice", age: 30}
+for key in m {
+    print(key + ": " + m[key])
+}
+
+# Destructuring iteration over a map (key-value pairs)
+for k, v in m {
+    print(k + " = " + v)
+}
+
+# Break and continue
+for i < 100 {
+    if i % 2 == 0 {
+        i = i + 1
+        continue
+    }
+    if i > 20 {
+        break
+    }
+    print(i)
+    i = i + 1
+}
 ```
 
 No parentheses required around conditions (Go/Rust style).
+`for` is the only loop keyword — it handles both conditional and iterative loops.
 
 ## Functions
 
@@ -84,17 +105,8 @@ add5 = make_adder(5)
 print(add5(10))    # 15
 ```
 
-### Implicit return (last expression)
-
-```stable
-fn square(x) {
-    x * x       # last expression is the return value
-}
-```
-
-Both explicit `return` and implicit last-expression should work.
->>> No explicit return
->>> Rely on return keyword
+Functions use explicit `return` only. No implicit last-expression return.
+Functions that don't `return` a value return `nil`.
 
 ## Functions Are Arena-Stored
 
@@ -112,30 +124,36 @@ say_hi = greet
 say_hi("world")    # "hello world"
 ```
 
-## Maps (Objects)
+## Maps
 
 ```stable
-# Map literal
+# Map literal (string keys via shorthand)
 person = {
     name: "Alice",
     age: 30
 }
 
-print(person.name)      # "Alice"  (dot access for string keys)
+print(person.name)      # "Alice"  (dot access — sugar for person["name"])
 print(person["age"])     # 30      (bracket access)
 
 # Mutation
 person.age = 31
 person["email"] = "alice@example.com"
+
+# Any hashable type can be a key
+counts = {}
+counts[42] = "forty-two"
+counts[true] = "yes"
+counts[handle(person)] = "person metadata"
 ```
 
-Maps use string keys. Each value in the map is a handle.
+Map keys can be any hashable value (primitives + handles). Dot access is
+sugar for string-key lookup. Bracket access works with any key type.
 
 ## Lists
 
 ```stable
 nums = [1, 2, 3]
->>> Q: Mentioned earlier, is there any blocker/thing preventing general support for key types as long as type is hashable?
 print(nums[0])       # 1
 print(len(nums))     # 3
 
@@ -158,7 +176,7 @@ fn fib(n) {
 }
 
 i = 0
-while i < 10 {
+for i < 10 {
     print(fib(i))
     i = i + 1
 }
@@ -169,7 +187,7 @@ while i < 10 {
 
 ```stable
 i = 1
-while i <= 100 {
+for i <= 100 {
     if i % 15 == 0 {
         print("FizzBuzz")
     } else if i % 3 == 0 {
@@ -211,28 +229,29 @@ print(c.get())    # 3
 This works because closures capture the scope containing `self`, so
 `self.count` always refers to the same map.
 
-## Builtins
+## Standard Library Functions
 
-Minimal set for MVP:
+These are not language builtins — they are regular functions pre-loaded into
+the global scope at interpreter startup. From the user's perspective, they're
+just functions that already exist.
+
 ```
 print(val)          # print to stdout
 len(val)            # length of list or string
 type(val)           # returns "int", "float", "str", "bool", "nil", "list", "map", "fn"
 handle(val)         # returns the raw Handle for a variable's value
 arena_info()        # returns map of arena stats {size: N, free_slots: N, ...}
+arena_slots()       # list of all live slot handles
+refcount(val)       # reference count of a value
 push(list, val)     # append to list
 delete(handle)      # explicitly remove a value from the arena
 keys(map)           # list of keys in a map
 ```
 
->>> Do we need language "builtins" or can we just include a "std lib" set of functions?
-
-## Keywords
+## Keywords (14)
 
 ```
-fn, return, if, else, while, for, in, true, false, nil, and, or, not
+fn, return, if, else, for, in, true, false, nil, and, or, not, break, continue
 ```
 
->>> fn, return, if, else, for, in, true, false, nil, and, or, not
-
-Deliberately small. 13 keywords total.
+Deliberately small. `for` is the only loop keyword (no `while`).

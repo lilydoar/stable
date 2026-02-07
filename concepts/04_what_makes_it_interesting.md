@@ -20,9 +20,6 @@ print(deref(h))    # ERROR: stale handle (slot 0, expected gen 1, found gen 2)
 This is like Rust's borrow checker but at runtime, and for a dynamic language.
 You get safety guarantees that garbage-collected languages *hide* from you.
 
-**Demo potential:** Show a program that catches a dangling reference bug that
-would be silent in Python.
-
 ## 2. Arena Introspection — "Show Me All the Objects"
 
 Because everything lives in one arena, you can inspect the entire object graph:
@@ -51,9 +48,6 @@ the debugger. You can answer questions like:
 - Which objects have multiple references?
 - What's the memory layout of my program?
 
-**Demo potential:** A "memory visualizer" that shows the arena state as your
-program runs. Like a built-in heap profiler.
-
 ## 3. Cheap Snapshots and Undo
 
 Since all values live in a flat arena, you can snapshot the entire program state
@@ -72,9 +66,6 @@ restore(snap)
 
 This is hard in traditional languages (you'd need to deep-clone the entire
 heap). In stable, it's just `arena.clone()`.
-
-**Demo potential:** An "undo" feature for a small interactive program. Modify
-state, then roll back. Time-travel debugging.
 
 ## 4. Entity-Component Pattern is Native
 
@@ -105,7 +96,7 @@ positions[enemy] = {x: 10, y: 5}
 healths[enemy] = {hp: 50}
 
 # System: update positions
-for ent in keys(positions) {
+for ent in positions {
     if ent in velocities {
         pos = positions[ent]
         vel = velocities[ent]
@@ -115,13 +106,24 @@ for ent in keys(positions) {
 }
 ```
 
->>> Q: Are there any "special", and minimal, pieces of syntax that help refine/improve this relatively common piece of code that will be written
+### Potential ECS Syntax Sugar
 
-In other languages you'd reach for a library. In stable, this is just... how
-you write code. Handles *are* entity IDs.
+To improve the common pattern of "iterate entities that have specific
+components," one minimal addition: **destructuring `for` with `in`**:
 
-**Demo potential:** Tiny ECS game loop — entities with position/velocity,
-a physics step, render step. The "interesting demo" for Phase 2.
+```stable
+# Iterate entities that exist in both positions and velocities
+for ent, pos in positions {
+    if ent in velocities {
+        vel = velocities[ent]
+        pos.x = pos.x + vel.dx
+        pos.y = pos.y + vel.dy
+    }
+}
+```
+
+Beyond this, we keep syntax minimal for MVP and see what patterns emerge. No
+query DSL or special ECS keywords — the map/handle model is expressive enough.
 
 ## 5. Serialization is Structural
 
@@ -141,9 +143,8 @@ This is like a save/load system for free.
 
 ## 6. Handle-Keyed Data Structures
 
-In most languages, using an object as a dictionary key requires implementing
-hash/eq. In stable, *every* value already has a unique handle, so you can use
-handles as keys naturally:
+Every value in stable already has a unique handle, so you can use handles as
+map keys naturally — no special hash/eq implementation needed:
 
 ```stable
 metadata = {}
@@ -160,33 +161,52 @@ print(metadata[handle(x)])    # "this is the main list"
 This is like Python's `id()` but stable across the program's lifetime (no
 reuse until generation wraps).
 
->>> It sounds like I was misunderstanding the some of the map descriptions earlier.
->>> Please explain and expand on the details.
+### How Map Keys Work in Detail
+
+Maps are `HashMap<Handle, Handle>` internally. *Both* keys and values are
+handles into the arena. When you write:
+
+```stable
+m = {name: "Alice", age: 30}
+```
+
+The interpreter creates arena entries for the strings `"name"` and `"age"`,
+the string `"Alice"` and the int `30`, then builds a map whose keys and
+values are all handles. The map literal syntax `{name: val}` is shorthand
+for `{"name": val}` — the bare identifier becomes a string key.
+
+Bracket access `m[expr]` evaluates `expr`, gets its handle, and looks it up
+as a key. Dot access `m.field` is sugar for `m["field"]`. Since any hashable
+type can be a key, you can do:
+
+```stable
+m = {}
+m[42] = "int key"
+m["hello"] = "string key"
+m[true] = "bool key"
+m[handle(some_obj)] = "handle key"
+```
+
+All primitives (Int, Float, Bool, Str, Nil) and Handles are hashable.
+Lists and Maps are *not* hashable (they're mutable).
 
 ---
 
-## Ranking the Demo Ideas
+## Demo Plan: Arena Visualizer + ECS Mini-Game
 
-For Phase 2's "one interesting demo," ranked by impact and feasibility:
+**Selected approach:** Combine ideas 1 (arena visualizer) and 2 (ECS game).
 
-1. **Arena visualizer** — print the arena state, show object graph, refcounts.
-   Easy to implement, immediately shows what makes stable unique.
+### Architecture
+1. **stable** runs a mini-game (Game of Life, bouncing balls, or similar)
+2. Each frame, stable serializes the full arena state (JSON or simple text)
+   to stdout or a file
+3. **A Python/Pygame visualizer** reads the serialized frames and renders:
+   - Left panel: the game simulation (grid, particles, etc.)
+   - Right panel: live arena state (slots, types, refcounts, handle graph)
 
-2. **ECS mini-game** — entities with components, a game loop. Shows that ECS
-   is native to the language. Fun and visual.
-
-3. **Stale handle detection** — contrived example showing a bug that stable
-   catches but Python wouldn't. Educational.
-
-4. **Snapshot/undo** — save and restore arena state. Cool but more work.
-
-**Recommendation: Combine 1 + 3.** Write a program that intentionally creates
-a dangling reference, catches the stale handle error, and then uses arena
-introspection to explain what happened. It's the most *unique* demo — no other
-scripting language does this.
-
->>> I think we should select 1 and 2.
->>> stable runs the mini-game (GOL, or simple bouncing balls sim, or something similar)
->>> serializes (prints json, or simple parseable text) to a file, stream, etc
->>> A visualizer tool in a real lang(Python Pygame, or something similar) takes the data and draws a representation from the mini-game
->>> Draw side by side views(GOL, with arena state next to it, or some other mini-game/representation)
+### Why This is Compelling
+- Shows stable *doing something real* (running a simulation)
+- The arena visualization makes the "everything is a slotmap" concept tangible
+- Side-by-side view: "here's the game, and here's what's actually in memory"
+- Demonstrates serialization as a natural consequence of arena-based storage
+- Two languages working together (stable produces data, Python renders it)

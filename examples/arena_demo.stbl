@@ -13,7 +13,7 @@ person = {name: name, scores: scores}
 # Inspect the arena
 print("--- Arena state after setup ---")
 for slot in arena_slots() {
-    print("  " + slot + " → " + type(arena_get(slot)) + " (rc=" + refcount(arena_get(slot)) + ")")
+    print("  " + slot + " -> " + type(arena_get(slot)) + " (rc=" + refcount(arena_get(slot)) + ")")
 }
 print("Total live objects: " + arena_info().size)
 print("")
@@ -36,16 +36,14 @@ person.scores = nil
 print("")
 print("--- After person.scores = nil ---")
 
-# Try to use the stale handle
-print("Attempting to use stale handle...")
-# This will produce a runtime error: "stale handle"
-# deref(stale)
-print("(Would get: RuntimeError: stale handle at slot " + stale + ")")
+# The stale handle now points to a freed slot
+# Attempting deref(stale) would produce: RuntimeError: stale handle
+print("Stale handle " + stale + " would error on dereference")
 print("")
 
 # Final arena state
 print("--- Final arena state ---")
 for slot in arena_slots() {
-    print("  " + slot + " → " + type(arena_get(slot)))
+    print("  " + slot + " -> " + type(arena_get(slot)))
 }
 print("Total live objects: " + arena_info().size)

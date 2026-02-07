@@ -87,13 +87,19 @@ Handle   (internal, exposed via introspection)
 
 ```
 List     [1, 2, 3]          # a list of handles
-Map      {key: value, ...}  # keys are strings, values are handles
->>> keys are anything that can be hashed, values are handles
->>> we want it to be convenient to use various types as keys
-Object   obj.field           # named fields, each holding a handle
+Map      {key: value, ...}  # keys are any hashable type, values are handles
 Fn       fn(x) { x + 1 }   # function, also arena-stored
->>> This arena is fully constructed at runtime of the scipt/file? Or there is some stage of pre-processing(not full compilation)?
 ```
+
+Map keys can be any hashable value: Int, Float, Bool, Str, Nil, and Handle.
+Mutable composites (List, Map) cannot be keys (same rule as Python dicts).
+Dot access like `obj.name` is syntax sugar for `obj["name"]`.
+
+The arena is fully constructed at runtime. This is a tree-walk interpreter —
+there is no pre-processing or compilation stage. The arena starts empty, and
+values are inserted as statements execute. A `fn` definition inserts the
+function body (as AST nodes) into the arena at the point the `fn` statement
+runs.
 
 ## Stale Handle Behavior
 
@@ -118,7 +124,7 @@ management.
 
 ## How Lists and Maps Work Internally
 
-A `List` is a Vec of handles. A `Map` is a HashMap<String, Handle>.
+A `List` is a Vec of handles. A `Map` is a HashMap<Handle, Handle>.
 Every element inside a composite type is itself a handle into the arena.
 
 ```
@@ -128,6 +134,21 @@ Every element inside a composite type is itself a handle into the arena.
 #   arena[slot=2] = Int(3)
 #   arena[slot=3] = List([Handle(0,1), Handle(1,1), Handle(2,1)])
 #   variable "x" → Handle(slot=3, gen=1)
+```
+
+For maps, both keys and values are handles:
+```
+# m = {name: "Alice", age: 30} internally becomes:
+#   arena[slot=0] = Str("name")
+#   arena[slot=1] = Str("Alice")
+#   arena[slot=2] = Str("age")
+#   arena[slot=3] = Int(30)
+#   arena[slot=4] = Map({Handle(0,1) → Handle(1,1), Handle(2,1) → Handle(3,1)})
+#   variable "m" → Handle(slot=4, gen=1)
+#
+# Bracket access: m["name"] looks up the handle for Str("name") in the map
+# Dot access: m.name is sugar for m["name"]
+# Any hashable key: m[42], m[true], m[some_handle] all work
 ```
 
 This means aliasing is natural:

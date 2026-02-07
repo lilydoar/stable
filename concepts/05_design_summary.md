@@ -1,4 +1,4 @@
-# Concept 05: stable Language Design Summary (v0.1)
+# Concept 05: stable Language Design Summary (v0.2)
 
 ## One-Liner
 stable is a dynamically-typed scripting language where all values live in a
@@ -14,11 +14,9 @@ generational arena and all variables hold handles into that arena.
 
 3. **Handles are generational.** Each arena slot tracks a generation counter.
    When a value is freed, the generation bumps. Using a stale handle is a
-   runtime error.
-
->>> Q: What is the language defined behavior when a handle generation "wraps-around"?
->>> Q: Presumably, this part of the lang is completely invisible to the user.
->>> Q: But what is the "defined behavior" chosen for this?
+   runtime error. Generation wrap-around (u32, ~4 billion reuses per slot) is
+   treated as a panic/abort — it should never happen in practice. Generations
+   are invisible to the user; they're an internal safety mechanism.
 
 4. **Reference counting for memory management.** Handles are refcounted.
    Bindings, list/map entries, and closure captures all contribute to refcount.
@@ -33,25 +31,46 @@ generational arena and all variables hold handles into that arena.
 ## Type System
 
 Primitive: `Int`, `Float`, `Bool`, `Str`, `Nil`
-Composite: `List` (vec of handles), `Map` (string→handle), `Fn` (closure)
+Composite: `List` (vec of handles), `Map` (handle→handle), `Fn` (closure)
+
+All primitives and Handles are hashable (can be map keys).
+Lists and Maps are not hashable (they're mutable).
+
+## User-Facing vs Internal Types
+
+There are **no user-facing structs or packed types**. The user creates maps:
+`person = {name: "Alice", age: 30}`. A map *is* the struct equivalent.
+
+The Rust types in the interpreter (`Value`, `Slot`, `Arena`, etc.) are internal
+implementation — the user never sees them. They just construct variables and
+use them. One benefit of arena storage is that all `Value` enums are the same
+size and stored contiguously in the arena's `Vec<Slot>`, which is cache-friendly.
 
 ## Syntax Quick Reference
 
 ```
-# Variables
+# Variables (bare assignment, no let keyword)
 x = 42
 
-# Functions
-fn add(a, b) { a + b }
+# Functions (explicit return only, no implicit last-expression)
+fn add(a, b) { return a + b }
 
-# Control flow (no parens around condition, braces required)
+# Control flow (no parens, braces required)
 if x > 0 { ... } else { ... }
-while cond { ... }
-for item in list { ... }
+for cond { ... }            # conditional loop (replaces while)
+for item in list { ... }    # iteration
+for k, v in map { ... }     # destructuring iteration
+break                       # exit loop
+continue                    # skip to next iteration
+
+# String concatenation (no interpolation)
+greeting = "hello " + name
 
 # Composites
 list = [1, 2, 3]
 map = {key: "value", other: 42}
+map[42] = "int key"         # any hashable type as key
+map.key                     # dot access is sugar for map["key"]
 
 # Introspection
 handle(x)        # get handle for x's current value
@@ -59,7 +78,10 @@ arena_info()     # arena statistics
 type(x)          # type name as string
 ```
 
-## Builtins
+## Standard Library Functions
+
+Not language builtins — regular functions pre-loaded into global scope at
+interpreter startup.
 
 | Function       | Description                            |
 |----------------|----------------------------------------|
@@ -72,12 +94,14 @@ type(x)          # type name as string
 | `refcount(val)`| Reference count of a value             |
 | `push(l, v)`   | Append to list                         |
 | `delete(val)`  | Explicitly free from arena             |
-| `keys(map)`    | List of string keys in a map           |
+| `keys(map)`    | List of keys in a map                  |
 
-## Keywords (13)
+## Keywords (14)
 
-`fn` `return` `if` `else` `while` `for` `in` `true` `false` `nil`
-`and` `or` `not`
+`fn` `return` `if` `else` `for` `in` `true` `false` `nil`
+`and` `or` `not` `break` `continue`
+
+No `while` (use `for cond { }`). No `let` (bare assignment).
 
 ## Implementation Plan (Rust)
 
@@ -90,10 +114,11 @@ Source (.stbl file)
     → Tree-walk interpreter
         ├── Arena (SlotMap<Value>)
         ├── Scope chain (Vec<HashMap<String, Handle>>)
-        └── Builtins
+        └── Stdlib (pre-loaded functions)
 ```
 
 Tree-walk interpreter for MVP. No bytecode, no compilation. Keep it simple.
+The arena is fully constructed at runtime as statements execute.
 
 ### Key Rust Types (sketch)
 
@@ -118,7 +143,7 @@ struct Arena {
     free_list: Vec<u32>,
 }
 
-// Values
+// Values — all same enum, stored contiguously in Arena's Vec<Slot>
 enum Value {
     Int(i64),
     Float(f64),
@@ -126,7 +151,7 @@ enum Value {
     Str(String),
     Nil,
     List(Vec<Handle>),
-    Map(HashMap<String, Handle>),
+    Map(HashMap<Handle, Handle>),   // hashable keys → handle values
     Fn(Function),
 }
 
@@ -136,10 +161,6 @@ struct Function {
     body: Vec<Stmt>,
     captured_scope: ScopeRef,  // shared reference to defining scope
 }
-
->>> I probably missed this/didn't fully absorb from your explanations, but how are structs/packed types represented?
->>> Is the struct management experience completely invisible to the user? Do they just construct their variables and use them?
->>> Presumably, one of the easy benefits of everything living in a generational arena is easy storage of structs in memory contiguous ways.
 ```
 
 ### Crate Dependencies (minimal)
@@ -149,16 +170,17 @@ struct Function {
 - Maybe `miette` or `ariadne` for error reporting (nice-to-have)
 - Otherwise: zero dependencies is ideal for a toy
 
-## Open Questions for Iteration
+## Resolved Questions
 
-1. Should `for x in map` iterate keys, values, or key-value pairs?
->>> this should iterate keys
->>> alternative syntax: `for k, v in map` (or variable unpacking)
-2. Should there be a `let` keyword, or just bare `x = 42` assignment?
->>> bare assignment
-3. String interpolation? `"hello {name}"` or `"hello " + name`?
->>>   `"hello " + name` for simplicity
-4. Should `delete` be a builtin or a keyword?
->>> I think delete should be a builtin (or stdlib)
-5. Break/continue in loops?
->>> yes, break and continue are essential for loops
+1. `for x in map` iterates keys. `for k, v in map` for key-value pairs.
+2. Bare assignment (`x = 42`), no `let` keyword.
+3. String concatenation only (`"hello " + name`), no interpolation.
+4. `delete` is a stdlib function, not a keyword.
+5. `break` and `continue` are keywords for loops.
+
+## Demo Plan
+
+Arena visualizer + ECS mini-game. stable runs a simulation (Game of Life or
+bouncing balls), serializes arena state each frame to JSON/text. A Python/Pygame
+visualizer renders the game side-by-side with a live arena state view. See
+`concepts/04_what_makes_it_interesting.md` for details.
